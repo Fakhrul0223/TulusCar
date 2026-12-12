@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">TulusCar</string>
+    <string name="app_tagline">Telus. Adil. Tentu.</string>
+    <string name="tab_garage">Garage</string>
+    <string name="tab_specs">Specs &amp; Shop</string>
+    <string name="tab_log">+ Log</string>
+    <string name="tab_expenses">Expenses</string>
+    <string name="tab_pro">Pro / Account</string>
+    <string name="nav_desc_garage">My Garage dashboard</string>
+    <string name="nav_desc_specs">Vehicle specifications and official store links</string>
+    <string name="nav_desc_log">Log a new service, receipt, or warranty</string>
+    <string name="nav_desc_expenses">Ownership expenses and resale PDF dossier</string>
+    <string name="nav_desc_pro">TulusCar Pro plans and offline settings</string>
+</resources>

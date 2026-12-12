@@ -1,0 +1,74 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated TulusCar user profile and subscription tier metadata",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "User display name" },
+        "email": { "type": "string", "description": "User email address" },
+        "planTier": { "type": "string", "enum": ["free", "pro"], "description": "Active plan tier" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["userId", "displayName", "planTier", "createdAt", "updatedAt"]
+    },
+    "Vehicle": {
+      "title": "Vehicle",
+      "description": "A user vehicle synced to TulusCar Pro cloud garage",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "specId": { "type": "string", "description": "Malaysian car spec ID" },
+        "model": { "type": "string", "description": "Vehicle model name" },
+        "year": { "type": "integer", "description": "Model year" },
+        "plate": { "type": "string", "description": "Malaysian vehicle registration plate" },
+        "odometer": { "type": "integer", "description": "Current odometer reading in km" },
+        "nextOilDueKm": { "type": "integer", "description": "Next scheduled engine oil service km" },
+        "nextOilDueDate": { "type": "string", "description": "Next scheduled oil service YYYY-MM-DD" },
+        "aircondLastKm": { "type": "integer", "description": "Odometer at last aircond/alignment check" },
+        "aircondIntervalKm": { "type": "integer", "description": "Interval between aircond/alignment checks" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["userId", "specId", "model", "year", "plate", "odometer", "nextOilDueKm", "nextOilDueDate", "aircondLastKm", "aircondIntervalKm", "createdAt", "updatedAt"]
+    },
+    "ServiceLog": {
+      "title": "ServiceLog",
+      "description": "Vehicle service maintenance logbook entry in TulusCar Pro cloud",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "vehicleId": { "type": "string", "description": "Parent vehicle document ID" },
+        "category": { "type": "string", "description": "Service category" },
+        "providerType": { "type": "string", "description": "Workshop / Authorized / DIY" },
+        "providerName": { "type": "string", "description": "Optional workshop or store name" },
+        "dateIso": { "type": "string", "description": "Service date YYYY-MM-DD" },
+        "mileage": { "type": "integer", "description": "Odometer reading at service" },
+        "nextDueMileage": { "type": "integer", "description": "Next due odometer reading" },
+        "costRm": { "type": "number", "description": "Cost in Ringgit Malaysia" },
+        "warrantyMonths": { "type": "integer", "description": "Warranty duration in months" },
+        "notes": { "type": "string", "description": "Service notes and part codes" },
+        "receiptPath": { "type": "string", "description": "Optional local receipt file reference" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["userId", "vehicleId", "category", "providerType", "providerName", "dateIso", "mileage", "nextDueMileage", "costRm", "warrantyMonths", "notes", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profile & Pro plan document"
+    },
+    "/users/{userId}/vehicles/{vehicleId}": {
+      "schema": { "$ref": "#/entities/Vehicle" },
+      "description": "Cloud-synced vehicles owned by userId"
+    },
+    "/users/{userId}/service_logs/{logId}": {
+      "schema": { "$ref": "#/entities/ServiceLog" },
+      "description": "Cloud-synced service logs owned by userId"
+    }
+  }
+}

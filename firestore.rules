@@ -1,0 +1,160 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Default-deny catch-all safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global hardened helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // 3. Entity validation blueprints
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() <= 100 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+             data.planTier in ['free', 'pro'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidVehicle(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.specId is string && data.specId.size() >= 1 && data.specId.size() <= 64 &&
+             data.model is string && data.model.size() >= 1 && data.model.size() <= 100 &&
+             data.year is int && data.year >= 1980 && data.year <= 2035 &&
+             data.plate is string && data.plate.size() >= 1 && data.plate.size() <= 24 &&
+             data.odometer is int && data.odometer >= 0 && data.odometer <= 2000000 &&
+             data.nextOilDueKm is int && data.nextOilDueKm >= 0 && data.nextOilDueKm <= 2500000 &&
+             data.nextOilDueDate is string && data.nextOilDueDate.size() >= 8 && data.nextOilDueDate.size() <= 20 &&
+             data.aircondLastKm is int && data.aircondLastKm >= 0 && data.aircondLastKm <= 2000000 &&
+             data.aircondIntervalKm is int && data.aircondIntervalKm >= 1000 && data.aircondIntervalKm <= 100000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidServiceLog(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.vehicleId is string && isValidId(data.vehicleId) &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+             data.providerType is string && data.providerType.size() >= 1 && data.providerType.size() <= 80 &&
+             data.providerName is string && data.providerName.size() <= 140 &&
+             data.dateIso is string && data.dateIso.size() >= 8 && data.dateIso.size() <= 20 &&
+             data.mileage is int && data.mileage >= 0 && data.mileage <= 2000000 &&
+             data.nextDueMileage is int && data.nextDueMileage >= 0 && data.nextDueMileage <= 2500000 &&
+             (data.costRm is int || data.costRm is float) && data.costRm >= 0 && data.costRm <= 500000 &&
+             data.warrantyMonths is int && data.warrantyMonths >= 0 && data.warrantyMonths <= 120 &&
+             data.notes is string && data.notes.size() <= 600 &&
+             (!('receiptPath' in data) || (data.receiptPath is string && data.receiptPath.size() <= 500)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // 4. Collection & subcollection rules
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'planTier', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'planTier', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'planTier', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /vehicles/{vehicleId} {
+        allow get: if isOwner(userId) && isValidId(vehicleId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(vehicleId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'specId', 'model', 'year', 'plate', 'odometer',
+                           'nextOilDueKm', 'nextOilDueDate', 'aircondLastKm', 'aircondIntervalKm',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'specId', 'model', 'year', 'plate', 'odometer',
+                           'nextOilDueKm', 'nextOilDueDate', 'aircondLastKm', 'aircondIntervalKm',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidVehicle(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(vehicleId) &&
+                         isValidVehicle(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['odometer', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'odometer', 'nextOilDueKm', 'nextOilDueDate', 'aircondLastKm', 'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(vehicleId);
+      }
+
+      match /service_logs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(logId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'vehicleId', 'category', 'providerType', 'providerName',
+                           'dateIso', 'mileage', 'nextDueMileage', 'costRm', 'warrantyMonths',
+                           'notes', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'vehicleId', 'category', 'providerType', 'providerName',
+                           'dateIso', 'mileage', 'nextDueMileage', 'costRm', 'warrantyMonths',
+                           'notes', 'receiptPath', 'createdAt', 'updatedAt'
+                         ]) &&
+                         exists(/databases/$(database)/documents/users/$(userId)/vehicles/$(incoming().vehicleId)) &&
+                         isValidServiceLog(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(logId) &&
+                         isValidServiceLog(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().vehicleId == existing().vehicleId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'category', 'providerType', 'providerName', 'dateIso', 'mileage',
+                           'nextDueMileage', 'costRm', 'warrantyMonths', 'notes', 'receiptPath', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+    }
+  }
+}
