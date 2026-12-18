@@ -1,8 +1,5 @@
 package com.example
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -26,11 +23,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.PieChart
-import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.DirectionsCar
@@ -54,6 +51,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -72,6 +70,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.local.ThemeMode
@@ -85,6 +86,7 @@ import com.example.ui.screens.GarageScreen
 import com.example.ui.screens.LogbookScreen
 import com.example.ui.screens.ProAccountScreen
 import com.example.ui.screens.SpecsShopScreen
+import com.example.ui.screens.TulusAccountAuthDialog
 import com.example.ui.theme.DeepNavy
 import com.example.ui.theme.TulusCarTheme
 import com.example.ui.theme.VerifiedTeal
@@ -101,15 +103,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private fun Context.findActivity(): Activity? {
-    var ctx = this
-    while (ctx is ContextWrapper) {
-        if (ctx is Activity) return ctx
-        ctx = ctx.baseContext
-    }
-    return null
-}
-
 private data class NavTabItem(
     val tab: TulusTab,
     val label: String,
@@ -122,8 +115,6 @@ private data class NavTabItem(
 @Composable
 fun TulusCarApp(viewModel: TulusViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val activity = remember(context) { context.findActivity() }
     val snackbarHostState = remember { SnackbarHostState() }
 
     val darkTheme = when (state.themeMode) {
@@ -138,6 +129,19 @@ fun TulusCarApp(viewModel: TulusViewModel = viewModel()) {
         if (msg != null) {
             snackbarHostState.showSnackbar(msg)
             viewModel.clearToast()
+        }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, viewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.onAppResumed()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
         }
     }
 
@@ -217,7 +221,7 @@ fun TulusCarApp(viewModel: TulusViewModel = viewModel()) {
                         bottomBar = {
                             NavigationBar(
                                 containerColor = MaterialTheme.colorScheme.surface,
-                                tonalElevation = 8.dp,
+                                tonalElevation = 2.dp,
                                 windowInsets = NavigationBarDefaults.windowInsets,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -267,10 +271,14 @@ fun TulusCarApp(viewModel: TulusViewModel = viewModel()) {
                                     activeVehicle = activeVehicle,
                                     logs = state.logs,
                                     isPro = state.isPro,
+                                    isGuest = state.currentUser == null,
                                     healthBadges = healthBadges,
                                     onSelectVehicle = viewModel::selectVehicle,
                                     onUpdateOdometer = viewModel::updateOdometer,
+                                    onUpdateComplianceDates = viewModel::updateComplianceDates,
                                     onAddVehicle = viewModel::addVehicle,
+                                    onRemoveVehicle = viewModel::removeVehicle,
+                                    onOpenAuthDialog = viewModel::openAuthDialog,
                                     onPromptUpgrade = viewModel::promptUpgrade,
                                     onGoToSpecs = viewModel::openSpecsForCar,
                                     onGoToLog = { viewModel.selectTab(TulusTab.LOG) }
@@ -278,14 +286,15 @@ fun TulusCarApp(viewModel: TulusViewModel = viewModel()) {
 
                                 TulusTab.SPECS -> SpecsShopScreen(
                                     selectedSpecId = state.selectedSpecId,
-                                    onSelectSpecId = viewModel::selectSpecModel
+                                    onSelectSpecId = viewModel::selectSpecModel,
+                                    onOpenUrlMessage = viewModel::showToast
                                 )
 
                                 TulusTab.LOG -> LogbookScreen(
                                     vehicles = state.visibleVehicles,
                                     activeVehicle = activeVehicle,
                                     isPro = state.isPro,
-                                    isCloudSynced = state.storageMode == StorageMode.CLOUD_PRO,
+                                    storageMode = state.storageMode,
                                     onGoToGarage = { viewModel.selectTab(TulusTab.GARAGE) },
                                     onSaveLog = viewModel::saveServiceLog
                                 )
@@ -303,15 +312,16 @@ fun TulusCarApp(viewModel: TulusViewModel = viewModel()) {
                                     isPro = state.isPro,
                                     currentUser = state.currentUser,
                                     storageMode = state.storageMode,
+                                    isOnline = state.isOnline,
+                                    hasPendingCloudSync = state.hasPendingCloudSync,
                                     language = state.language,
                                     themeMode = state.themeMode,
                                     isSigningIn = state.isSigningIn,
                                     storageUsedKb = state.storageUsedKb,
                                     onTogglePro = viewModel::setProMode,
-                                    onSignInWithGoogle = {
-                                        activity?.let { viewModel.signInWithGoogle(it, openCheckoutAfter = false) }
-                                    },
-                                    onSignOut = { viewModel.signOut(context) },
+                                    onOpenAuthDialog = viewModel::openAuthDialog,
+                                    onSyncNow = viewModel::syncNow,
+                                    onSignOut = viewModel::signOut,
                                     onSelectLanguage = viewModel::setLanguage,
                                     onSelectThemeMode = viewModel::setThemeMode,
                                     onResetDemoData = viewModel::resetDemoData,
@@ -365,6 +375,20 @@ fun TulusCarApp(viewModel: TulusViewModel = viewModel()) {
                                     Text(strings.stayOnFree)
                                 }
                             }
+                        )
+                    }
+
+                    // Custom Email & Password Account Dialog (No Google Sign-In Required)
+                    if (state.showAuthDialog) {
+                        TulusAccountAuthDialog(
+                            isCreateMode = state.authDialogCreateMode,
+                            isSigningIn = state.isSigningIn,
+                            errorMessage = state.authErrorMessage,
+                            onSwitchMode = viewModel::setAuthDialogMode,
+                            onCreateAccount = viewModel::createAccount,
+                            onSignIn = viewModel::signInWithUsername,
+                            onForgotPassword = viewModel::sendPasswordReset,
+                            onDismiss = viewModel::dismissAuthDialog
                         )
                     }
 
@@ -450,12 +474,12 @@ private fun TulusTopBar(
                 }
             }
 
-            // Compact storage indicator badge (Cloud vs Local)
+            // Compact storage indicator badge (Cloud vs Offline vs Local)
             Surface(
-                color = if (storageMode == StorageMode.CLOUD_PRO) {
-                    VerifiedTeal.copy(alpha = 0.25f)
-                } else {
-                    Color.White.copy(alpha = 0.14f)
+                color = when (storageMode) {
+                    StorageMode.CLOUD_SYNCED -> VerifiedTeal.copy(alpha = 0.25f)
+                    StorageMode.CLOUD_OFFLINE -> WarmAmber.copy(alpha = 0.28f)
+                    else -> Color.White.copy(alpha = 0.14f)
                 },
                 shape = RoundedCornerShape(50)
             ) {
@@ -465,16 +489,24 @@ private fun TulusTopBar(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Icon(
-                        imageVector = if (storageMode == StorageMode.CLOUD_PRO) Icons.Default.CloudDone else Icons.Default.PhoneAndroid,
+                        imageVector = when (storageMode) {
+                            StorageMode.CLOUD_SYNCED -> Icons.Default.CloudDone
+                            StorageMode.CLOUD_OFFLINE -> Icons.Default.CloudOff
+                            else -> Icons.Default.PhoneAndroid
+                        },
                         contentDescription = null,
-                        tint = if (storageMode == StorageMode.CLOUD_PRO) Color(0xFF5EEAD4) else Color.White,
+                        tint = when (storageMode) {
+                            StorageMode.CLOUD_SYNCED -> Color(0xFF5EEAD4)
+                            StorageMode.CLOUD_OFFLINE -> Color(0xFFFCD34D)
+                            else -> Color.White
+                        },
                         modifier = Modifier.size(13.dp)
                     )
                     Text(
                         text = when (storageMode) {
-                            StorageMode.CLOUD_PRO -> "CLOUD"
+                            StorageMode.CLOUD_SYNCED -> "CLOUD"
+                            StorageMode.CLOUD_OFFLINE -> "OFFLINE"
                             StorageMode.LOCAL_PRO_TESTING -> "PRO DEMO"
-                            StorageMode.LOCAL_FREE_ACCOUNT -> "LOCAL"
                             StorageMode.LOCAL_GUEST -> "GUEST"
                         },
                         fontSize = 9.sp,

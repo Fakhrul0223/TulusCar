@@ -44,6 +44,8 @@ data class CloudVehicle(
     val nextOilDueDate: String = "2027-01-15",
     val aircondLastKm: Int = 0,
     val aircondIntervalKm: Int = 10000,
+    val roadTaxExpiryIso: String = "",
+    val insuranceExpiryIso: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
@@ -58,6 +60,8 @@ data class CloudVehicle(
         nextOilDueDate = nextOilDueDate,
         aircondLastKm = aircondLastKm,
         aircondIntervalKm = aircondIntervalKm,
+        roadTaxExpiryIso = roadTaxExpiryIso,
+        insuranceExpiryIso = insuranceExpiryIso,
         createdAt = createdAt?.toDate()?.time ?: System.currentTimeMillis()
     )
 
@@ -73,6 +77,8 @@ data class CloudVehicle(
             "nextOilDueDate" to entity.nextOilDueDate.take(20),
             "aircondLastKm" to entity.aircondLastKm.coerceIn(0, 2000000),
             "aircondIntervalKm" to entity.aircondIntervalKm.coerceIn(1000, 100000),
+            "roadTaxExpiryIso" to entity.roadTaxExpiryIso.take(20),
+            "insuranceExpiryIso" to entity.insuranceExpiryIso.take(20),
             "createdAt" to FieldValue.serverTimestamp(),
             "updatedAt" to FieldValue.serverTimestamp()
         )

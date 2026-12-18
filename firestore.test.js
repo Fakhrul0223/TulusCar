@@ -89,6 +89,8 @@ test("Owner: valid UserProfile, Vehicle, and ServiceLog creates & updates succee
       nextOilDueDate: "2027-01-15",
       aircondLastKm: 65000,
       aircondIntervalKm: 10000,
+      roadTaxExpiryIso: "2027-06-15",
+      insuranceExpiryIso: "2027-06-15",
       createdAt: past,
       updatedAt: past,
     })
@@ -99,6 +101,15 @@ test("Owner: valid UserProfile, Vehicle, and ServiceLog creates & updates succee
     aliceDb.collection("users").doc(ALICE_UID).collection("vehicles").doc("veh-myvi-1").update({
       odometer: 78950,
       updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Partial road tax & insurance compliance date update
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("vehicles").doc("veh-myvi-1").update({
+      roadTaxExpiryIso: "2028-06-15",
+      insuranceExpiryIso: "2028-06-15",
+      updatedAt: new Date(Date.now() - 500),
     })
   );
 
@@ -213,4 +224,44 @@ test("Security bounds: cross-user access, ghost fields, orphan logs, and tampere
       updatedAt: new Date(Date.now() + 60000),
     })
   );
+});
+
+test("Username lookup: exact get allowed, collection list blocked, duplicate/hijack rejected", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const past = new Date(Date.now() - 5000);
+
+  // Alice claims her username
+  await assertSucceeds(
+    aliceDb.collection("usernames").doc("azizi_myvi").set({
+      userId: ALICE_UID,
+      username: "azizi_myvi",
+      email: "azizi@gmail.com",
+      createdAt: past,
+    })
+  );
+
+  // Exact single-doc lookup works for unauthenticated sign-in resolution
+  await assertSucceeds(unauthDb.collection("usernames").doc("azizi_myvi").get());
+
+  // Listing / scraping all usernames is strictly denied
+  await assertFails(unauthDb.collection("usernames").get());
+  await assertFails(bobDb.collection("usernames").get());
+
+  // Bob cannot overwrite, update, or delete Alice's username claim
+  await assertFails(
+    bobDb.collection("usernames").doc("azizi_myvi").set({
+      userId: BOB_UID,
+      username: "azizi_myvi",
+      email: "bob@gmail.com",
+      createdAt: past,
+    })
+  );
+  await assertFails(
+    aliceDb.collection("usernames").doc("azizi_myvi").update({
+      email: "other@gmail.com",
+    })
+  );
+  await assertFails(bobDb.collection("usernames").doc("azizi_myvi").delete());
 });

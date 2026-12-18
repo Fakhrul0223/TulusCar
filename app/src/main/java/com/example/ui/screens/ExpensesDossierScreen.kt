@@ -258,10 +258,10 @@ fun ExpensesDossierScreen(
                                 ExposedDropdownMenuDefaults.TrailingIcon(expanded = filterExpanded)
                             },
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = Color.White,
-                                unfocusedContainerColor = Color.White,
-                                focusedTextColor = DeepNavy,
-                                unfocusedTextColor = DeepNavy,
+                                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
                                 focusedBorderColor = VerifiedTeal,
                                 unfocusedBorderColor = Color.Transparent
                             ),

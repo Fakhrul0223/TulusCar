@@ -3,242 +3,285 @@ package com.example.ui.i18n
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.example.data.local.AppLanguage
 
-data class TulusStrings(
+interface TulusStrings {
     // App & Nav
-    val appName: String,
-    val tagline: String,
-    val tabGarage: String,
-    val tabSpecs: String,
-    val tabLog: String,
-    val tabExpenses: String,
-    val tabPro: String,
+    val appName: String
+    val tagline: String
+    val tabGarage: String
+    val tabSpecs: String
+    val tabLog: String
+    val tabExpenses: String
+    val tabPro: String
 
-    // Auth / Welcome Screen
-    val authSubtitle: String,
-    val authCloudNote: String,
-    val signInWithGoogle: String,
-    val signingIn: String,
-    val continueAsGuest: String,
-    val freeLocalBullet: String,
-    val proCloudBullet: String,
-    val languageLabel: String,
-    val themeLabel: String,
-    val themeSystem: String,
-    val themeLight: String,
-    val themeDark: String,
+    // Auth / Welcome & Custom Account Dialog
+    val authSubtitle: String
+    val authCloudNote: String
+    val createAccountLabel: String
+    val signInAccountLabel: String
+    val usernameLabel: String
+    val usernameHint: String
+    val emailLabel: String
+    val gmailAssuranceTitle: String
+    val gmailAssuranceBody: String
+    val passwordLabel: String
+    val signInPasswordLabel: String
+    val forgotPasswordLabel: String
+    val creatingAccountLabel: String
+    val signingIn: String
+    val continueAsGuest: String
+    val freeLocalBullet: String
+    val proCloudBullet: String
+    val cloudRecommendationTitle: String
+    val cloudRecommendationBody: String
+    val cloudRecommendationCta: String
+    val noGoogleNeededNote: String
+    val internetOnlineCloudSynced: String
+    val internetOfflineSavedLocally: String
+    val syncNowLabel: String
+    val languageLabel: String
+    val themeLabel: String
+    val themeSystem: String
+    val themeLight: String
+    val themeDark: String
 
     // Garage Screen
-    val myGarageProHeader: (Int) -> String,
-    val myGarageFreeHeader: (Int) -> String,
-    val addCar: String,
-    val emptyGarageTitle: String,
-    val emptyGarageSubtitle: String,
-    val emptyGarageAddFirstCar: String,
-    val emptyGarageBrowseSpecs: String,
-    val oemSpecs: String,
-    val currentOdometer: String,
-    val updateKm: String,
-    val nextOilLabel: String,
-    val leftLabel: String,
-    val overdueLabel: String,
-    val vehicleHealthStatus: String,
-    val recentMaintenanceTimeline: String,
-    val logService: String,
-    val noMaintenanceLogged: (String) -> String,
-    val addFirstServiceRecord: String,
-    val receiptLabel: String,
-    val updateOdometerTitle: (String) -> String,
-    val newMileageKm: String,
-    val saveAndRecalculate: String,
-    val cancel: String,
-    val confirm: String,
-    val addVehicleTitle: String,
-    val malaysianCarModel: String,
-    val plateNo: String,
-    val plateRequiredError: String,
-    val yearLabel: String,
-    val currentOdometerKm: String,
-    val addVehicleButton: String,
+    val myGarageProHeader: (Int) -> String
+    val myGarageFreeHeader: (Int) -> String
+    val addCar: String
+    val emptyGarageTitle: String
+    val emptyGarageSubtitle: String
+    val emptyGarageAddFirstCar: String
+    val emptyGarageBrowseSpecs: String
+    val oemSpecs: String
+    val currentOdometer: String
+    val updateKm: String
+    val nextOilLabel: String
+    val leftLabel: String
+    val overdueLabel: String
+    val vehicleHealthStatus: String
+    val recentMaintenanceTimeline: String
+    val logService: String
+    val noMaintenanceLogged: (String) -> String
+    val addFirstServiceRecord: String
+    val receiptLabel: String
+    val updateOdometerTitle: (String) -> String
+    val newMileageKm: String
+    val saveAndRecalculate: String
+    val cancel: String
+    val confirm: String
+    val addVehicleTitle: String
+    val malaysianCarModel: String
+    val plateNo: String
+    val plateRequiredError: String
+    val yearLabel: String
+    val currentOdometerKm: String
+    val addVehicleButton: String
+    val roadTaxExpiryLabel: String
+    val insuranceExpiryLabel: String
+    val roadTaxAndInsuranceTitle: String
+    val setExpiryReminder: String
+    val editReminders: String
+    val notSetLabel: String
+    val expiresInDaysShort: (Int) -> String
+    val expiredDaysAgoShort: (Int) -> String
+    val clearDateLabel: String
+    val saveReminders: String
+    val carDetailsBadge: String
+    val vehicleDetailsTitle: String
+    val loggedServicesSummary: String
+    val servicesCountAmount: (Int, String) -> String
+    val removeCarFromGarage: String
+    val removeCarConfirmTitle: (String) -> String
+    val removeCarConfirmBody: (String, String, Int) -> String
+    val removeCarConfirmAction: String
 
     // Health Badges
-    val statusOverdue: String,
-    val statusDueSoon: String,
-    val statusUpToDate: String,
-    val statusWarrantyExpired: String,
-    val statusWarrantyActive: String,
-    val oilOverdueDetail: (String) -> String,
-    val oilDueSoonDetail: (String, String) -> String,
-    val oilUpToDateDetail: (String, String) -> String,
-    val batteryExpiredDetail: (Int) -> String,
-    val batteryExpiringSoonDetail: (Int) -> String,
-    val batteryActiveDetail: (Int) -> String,
-    val aircondOverdueDetail: (String) -> String,
-    val aircondDueSoonDetail: (String) -> String,
+    val statusOverdue: String
+    val statusDueSoon: String
+    val statusUpToDate: String
+    val statusWarrantyExpired: String
+    val statusWarrantyActive: String
+    val oilOverdueDetail: (String) -> String
+    val oilDueSoonDetail: (String, String) -> String
+    val oilUpToDateDetail: (String, String) -> String
+    val roadTaxExpiredDetail: (Int, String) -> String
+    val roadTaxExpiringSoonDetail: (Int, String) -> String
+    val roadTaxActiveDetail: (Int, String) -> String
+    val insuranceExpiredDetail: (Int, String) -> String
+    val insuranceExpiringSoonDetail: (Int, String) -> String
+    val insuranceActiveDetail: (Int, String) -> String
+    val batteryExpiredDetail: (Int) -> String
+    val batteryExpiringSoonDetail: (Int) -> String
+    val batteryActiveDetail: (Int) -> String
+    val aircondOverdueDetail: (String) -> String
+    val aircondDueSoonDetail: (String) -> String
 
     // Specs & Shop Screen
-    val workshopQuoteChecker: String,
-    val oemSpecGuideTitle: String,
-    val oemVerified: String,
-    val databaseCoverageBadge: (Int, Int) -> String,
-    val carBrandLabel: String,
-    val allBrandsLabel: String,
-    val searchSpecsPlaceholder: String,
-    val noMatchingModels: String,
-    val officialSourcesTitle: String,
-    val compareQuoteTitle: String,
-    val compareQuoteSubtitle: String,
-    val componentLabel: String,
-    val quoteRmLabel: String,
-    val officialStoreBenchmark: String,
-    val diffVsOnlineAvg: String,
-    val highMarkupAdvisory: (String) -> String,
-    val moderateMarkupAdvisory: String,
-    val fairPriceAdvisory: String,
-    val oemSpecsSectionHeader: String,
-    val estOnline: String,
-    val verifiedOfficialStore: String,
-    val buyAuthenticSpec: String,
+    val workshopQuoteChecker: String
+    val oemSpecGuideTitle: String
+    val oemVerified: String
+    val databaseCoverageBadge: (Int, Int) -> String
+    val carBrandLabel: String
+    val allBrandsLabel: String
+    val searchSpecsPlaceholder: String
+    val noMatchingModels: String
+    val officialSourcesTitle: String
+    val compareQuoteTitle: String
+    val compareQuoteSubtitle: String
+    val componentLabel: String
+    val quoteRmLabel: String
+    val officialStoreBenchmark: String
+    val diffVsOnlineAvg: String
+    val highMarkupAdvisory: (String) -> String
+    val moderateMarkupAdvisory: String
+    val fairPriceAdvisory: String
+    val oemSpecsSectionHeader: String
+    val estOnline: String
+    val verifiedOfficialStore: String
+    val buyAuthenticSpec: String
 
     // Logbook Screen
-    val digitalMaintenanceVault: String,
-    val logServiceReceiptWarranty: String,
-    val logStorageCloudNotice: String,
-    val logStorageLocalProNotice: String,
-    val logStorageLocalNotice: String,
-    val selectVehicle: String,
-    val serviceCategory: String,
-    val serviceProviderType: String,
-    val workshopStoreNameOptional: String,
-    val workshopStorePlaceholder: String,
-    val serviceDate: String,
-    val totalCostRm: String,
-    val currentMileageKm: String,
-    val nextDueKm: String,
-    val receiptPhotoLabel: String,
-    val takePhoto: String,
-    val gallery: String,
-    val saving: String,
-    val trackPartsWarranty: String,
-    val warrantyHint: String,
-    val warrantyPreview: String,
-    val monthsShort: String,
-    val expiredLabel: String,
-    val daysLeftValidUntil: (Int, String) -> String,
-    val notesPartNumbers: String,
-    val notesPlaceholder: String,
-    val saveToDigitalLogbook: String,
+    val digitalMaintenanceVault: String
+    val logServiceReceiptWarranty: String
+    val logStorageCloudNotice: String
+    val logStorageLocalProNotice: String
+    val logStorageLocalNotice: String
+    val selectVehicle: String
+    val serviceCategory: String
+    val serviceProviderType: String
+    val workshopStoreNameOptional: String
+    val workshopStorePlaceholder: String
+    val serviceDate: String
+    val totalCostRm: String
+    val currentMileageKm: String
+    val nextDueKm: String
+    val receiptPhotoLabel: String
+    val takePhoto: String
+    val gallery: String
+    val saving: String
+    val trackPartsWarranty: String
+    val warrantyHint: String
+    val warrantyPreview: String
+    val monthsShort: String
+    val expiredLabel: String
+    val daysLeftValidUntil: (Int, String) -> String
+    val notesPartNumbers: String
+    val notesPlaceholder: String
+    val saveToDigitalLogbook: String
 
-    val logEmptyGarageTitle: String,
-    val logEmptyGarageSubtitle: String,
-    val goToGarageAddCar: String,
+    val logEmptyGarageTitle: String
+    val logEmptyGarageSubtitle: String
+    val goToGarageAddCar: String
 
     // Expenses & Dossier Screen
-    val ownershipAnalytics: String,
-    val expensesResaleValue: String,
-    val expensesEmptyTitle: String,
-    val expensesEmptySubtitle: String,
-    val allGarageVehicles: String,
-    val thisMonth: String,
-    val yearToDate: String,
-    val costPerKm: String,
-    val spendBreakdownByCategory: String,
-    val totalLabel: String,
-    val recordsLabel: String,
-    val tulusProResaleTool: String,
-    val boostResaleTitle: String,
-    val boostResaleSubtitle: String,
-    val generateResaleCertificate: String,
-    val resaleCertificateTitle: (String) -> String,
-    val printSavePdf: String,
-    val vehicleHealthServiceDossier: String,
-    val verifiedLogbook: String,
-    val generatedLabel: String,
-    val vehicleModelLabel: String,
-    val plateYearLabel: String,
-    val verifiedOdometerLabel: String,
-    val loggedInvestmentLabel: String,
-    val oemSpecBaseline: String,
-    val verifiedMileageProgression: String,
-    val currentLabel: String,
-    val itemizedServiceLedger: String,
-    val attachedOfficialReceipts: String,
+    val ownershipAnalytics: String
+    val expensesResaleValue: String
+    val expensesEmptyTitle: String
+    val expensesEmptySubtitle: String
+    val allGarageVehicles: String
+    val thisMonth: String
+    val yearToDate: String
+    val costPerKm: String
+    val spendBreakdownByCategory: String
+    val totalLabel: String
+    val recordsLabel: String
+    val tulusProResaleTool: String
+    val boostResaleTitle: String
+    val boostResaleSubtitle: String
+    val generateResaleCertificate: String
+    val resaleCertificateTitle: (String) -> String
+    val printSavePdf: String
+    val vehicleHealthServiceDossier: String
+    val verifiedLogbook: String
+    val generatedLabel: String
+    val vehicleModelLabel: String
+    val plateYearLabel: String
+    val verifiedOdometerLabel: String
+    val loggedInvestmentLabel: String
+    val oemSpecBaseline: String
+    val verifiedMileageProgression: String
+    val currentLabel: String
+    val itemizedServiceLedger: String
+    val attachedOfficialReceipts: String
 
     // Pro & Account Screen
-    val accountAndStorageSection: String,
-    val guestUserLabel: String,
-    val guestProUserLabel: String,
-    val signedInWithGoogle: String,
-    val guestModeDesc: String,
-    val activeStorageMode: String,
-    val storageCloudFirestore: String,
-    val storageLocalProDevice: String,
-    val storageLocalDevice: String,
-    val signOut: String,
-    val switchAccountOrLogin: String,
-    val appearanceAndLanguage: String,
-    val planControlTitle: String,
-    val planControlSubtitle: String,
-    val activePlanStatus: String,
-    val proActiveBadge: String,
-    val proLocalActiveBadge: String,
-    val freeActiveBadge: String,
-    val monthly: String,
-    val yearly: String,
-    val save28: String,
-    val freeTierTitle: String,
-    val currentBadge: String,
-    val activeBadge: String,
-    val perMonth: String,
-    val perYear: String,
-    val freeTierDesc: String,
-    val freeTierFeatures: List<String>,
-    val proTierTitle: String,
-    val proTierYearlySub: String,
-    val proTierMonthlySub: String,
-    val proTierFeatures: List<String>,
-    val switchBackToFree: String,
-    val activateProPlan: String,
-    val vaultAndBackupTitle: String,
-    val localDeviceStorageUsed: String,
-    val cloudSyncStatusLabel: String,
-    val cloudSyncReady: String,
-    val offlineReady: String,
-    val backupJson: String,
-    val resetDemoData: String,
-    val resetConfirmTitle: String,
-    val resetConfirmBody: String,
-    val resetDemoConfirm: String,
+    val accountAndStorageSection: String
+    val guestUserLabel: String
+    val guestProUserLabel: String
+    val signedInTulusAccount: String
+    val guestModeDesc: String
+    val activeStorageMode: String
+    val storageCloudFirestore: String
+    val storageCloudOfflineQueued: String
+    val storageLocalProDevice: String
+    val storageLocalDevice: String
+    val signOut: String
+    val switchAccountOrLogin: String
+    val appearanceAndLanguage: String
+    val planControlTitle: String
+    val planControlSubtitle: String
+    val proGuestDummyPaymentNotice: String
+    val activePlanStatus: String
+    val proActiveBadge: String
+    val proLocalActiveBadge: String
+    val freeActiveBadge: String
+    val monthly: String
+    val yearly: String
+    val save28: String
+    val freeTierTitle: String
+    val currentBadge: String
+    val activeBadge: String
+    val perMonth: String
+    val perYear: String
+    val freeTierDesc: String
+    val freeTierFeatures: List<String>
+    val proTierTitle: String
+    val proTierYearlySub: String
+    val proTierMonthlySub: String
+    val proTierFeatures: List<String>
+    val switchBackToFree: String
+    val activateProPlan: String
+    val vaultAndBackupTitle: String
+    val localDeviceStorageUsed: String
+    val cloudSyncStatusLabel: String
+    val cloudSyncReady: String
+    val offlineReady: String
+    val backupJson: String
+    val resetDemoData: String
+    val resetConfirmTitle: String
+    val resetConfirmBody: String
+    val resetDemoConfirm: String
 
     // Upgrade Prompt Dialog
-    val unlockProTitle: String,
-    val viewProPlans: String,
-    val stayOnFree: String,
+    val unlockProTitle: String
+    val viewProPlans: String
+    val stayOnFree: String
 
     // Dummy Payment Checkout
-    val checkoutTitle: String,
-    val checkoutSandboxBadge: String,
-    val checkoutSandboxNotice: String,
-    val checkoutBillingAccount: String,
-    val checkoutSelectMethod: String,
-    val checkoutMethodFpx: String,
-    val checkoutMethodFpxSub: String,
-    val checkoutMethodTng: String,
-    val checkoutMethodTngSub: String,
-    val checkoutMethodDuitNow: String,
-    val checkoutMethodDuitNowSub: String,
-    val checkoutMethodCard: String,
-    val checkoutMethodCardSub: String,
-    val checkoutPayButton: (String) -> String,
-    val checkoutProcessing: (String) -> String,
-    val checkoutSuccessTitle: String,
-    val checkoutSuccessSub: String,
-    val checkoutSuccessLocalSub: String,
-    val checkoutRefLabel: String,
-    val checkoutAmountPaidLabel: String,
-    val checkoutMethodUsedLabel: String,
-    val checkoutStatusPaidDemo: String,
+    val checkoutTitle: String
+    val checkoutSandboxBadge: String
+    val checkoutSandboxNotice: String
+    val checkoutBillingAccount: String
+    val checkoutSelectMethod: String
+    val checkoutMethodFpx: String
+    val checkoutMethodFpxSub: String
+    val checkoutMethodTng: String
+    val checkoutMethodTngSub: String
+    val checkoutMethodDuitNow: String
+    val checkoutMethodDuitNowSub: String
+    val checkoutMethodCard: String
+    val checkoutMethodCardSub: String
+    val checkoutPayButton: (String) -> String
+    val checkoutProcessing: (String) -> String
+    val checkoutSuccessTitle: String
+    val checkoutSuccessSub: String
+    val checkoutSuccessLocalSub: String
+    val checkoutRefLabel: String
+    val checkoutAmountPaidLabel: String
+    val checkoutMethodUsedLabel: String
+    val checkoutStatusPaidDemo: String
     val checkoutDoneButton: String
-) {
+
     fun categoryLabel(raw: String): String = when (raw) {
         "Engine Oil & Filter" -> if (appLanguage == AppLanguage.MS) "Minyak Enjin & Penapis" else raw
         "Battery" -> if (appLanguage == AppLanguage.MS) "Bateri" else raw
@@ -268,483 +311,581 @@ data class TulusStrings(
         get() = if (tabGarage == "Garaj") AppLanguage.MS else AppLanguage.EN
 }
 
-val EnStrings = TulusStrings(
-    appName = "TulusCar",
-    tagline = "Telus. Adil. Tentu.",
-    tabGarage = "Garage",
-    tabSpecs = "Specs & Shop",
-    tabLog = "+ Log",
-    tabExpenses = "Expenses",
-    tabPro = "Pro / Account",
+object EnStrings : TulusStrings {
+    override val appName = "TulusCar"
+    override val tagline = "Telus. Adil. Tentu."
+    override val tabGarage = "Garage"
+    override val tabSpecs = "Specs & Shop"
+    override val tabLog = "+ Log"
+    override val tabExpenses = "Expenses"
+    override val tabPro = "Pro / Account"
 
-    authSubtitle = "Malaysian car logbook, OEM spec guide & verified parts companion.",
-    authCloudNote = "Choose how you want to use TulusCar. Free plan stores everything locally on your device; TulusCar Pro syncs securely to Cloud Firestore with Google Sign-In.",
-    signInWithGoogle = "Sign in with Google",
-    signingIn = "Signing in...",
-    continueAsGuest = "Continue as Guest (Free Local)",
-    freeLocalBullet = "Free Tier (Guest or Google Account): Saved locally on device",
-    proCloudBullet = "TulusCar Pro (Google Account): Synced to Cloud Firestore (up to 10 cars)",
-    languageLabel = "Language",
-    themeLabel = "Theme",
-    themeSystem = "System",
-    themeLight = "Light",
-    themeDark = "Dark",
+    override val authSubtitle = "Malaysian car logbook, OEM spec guide & verified parts companion."
+    override val authCloudNote = "Guest mode works offline on this device. To save and back up your data in the cloud when connected to the internet, create your own TulusCar account (no Google account needed)."
+    override val createAccountLabel = "Create TulusCar Account"
+    override val signInAccountLabel = "Sign In"
+    override val usernameLabel = "Username"
+    override val usernameHint = "Letters, numbers, '.', '_' or '-' (e.g. ahmad_myvi) — used to sign in"
+    override val emailLabel = "Email / Gmail"
+    override val gmailAssuranceTitle = "Why do we ask for your Gmail / Email?"
+    override val gmailAssuranceBody = "Your Gmail is used solely for cloud backup recovery and password reset if you forget your login. We NEVER access your Google account, send spam, or share your email with anyone."
+    override val passwordLabel = "Password (min. 6 characters)"
+    override val signInPasswordLabel = "Password"
+    override val forgotPasswordLabel = "Forgot Password?"
+    override val creatingAccountLabel = "Creating account..."
+    override val signingIn = "Signing in..."
+    override val continueAsGuest = "Continue as Guest (Device Storage)"
+    override val freeLocalBullet = "Guest Mode: Stored locally on this device only"
+    override val proCloudBullet = "TulusCar Account (No Google Needed): Auto-saved to cloud when online"
+    override val cloudRecommendationTitle = "Recommendation: Back Up Your Data to Cloud"
+    override val cloudRecommendationBody = "Your records are currently saved only on this device. To keep your vehicles, service history, and road tax reminders safely stored in the cloud when connected to the internet, create your own TulusCar account — no Google account required."
+    override val cloudRecommendationCta = "Create Account / Sign In"
+    override val noGoogleNeededNote = "No Google account needed — create your TulusCar username & password directly."
+    override val internetOnlineCloudSynced = "Internet Connected — Synced to Cloud"
+    override val internetOfflineSavedLocally = "Offline — Saved locally, auto-syncs when online"
+    override val syncNowLabel = "Sync Now"
+    override val languageLabel = "Language"
+    override val themeLabel = "Theme"
+    override val themeSystem = "System"
+    override val themeLight = "Light"
+    override val themeDark = "Dark"
 
-    myGarageProHeader = { count -> "MY GARAGE ($count/10 PRO)" },
-    myGarageFreeHeader = { count -> "MY GARAGE ($count/1 FREE TIER)" },
-    addCar = "Add Car",
-    emptyGarageTitle = "Your Garage is Empty",
-    emptyGarageSubtitle = "No vehicles are pre-filled. Choose your car model, plate number, and current odometer to start tracking maintenance and OEM specs.",
-    emptyGarageAddFirstCar = "+ Add Your First Car",
-    emptyGarageBrowseSpecs = "Browse OEM Spec Guide",
-    oemSpecs = "OEM Specs",
-    currentOdometer = "CURRENT ODOMETER",
-    updateKm = "Update km",
-    nextOilLabel = "Next Oil",
-    leftLabel = "left",
-    overdueLabel = "overdue",
-    vehicleHealthStatus = "VEHICLE HEALTH STATUS",
-    recentMaintenanceTimeline = "Recent Maintenance Timeline",
-    logService = "Log Service",
-    noMaintenanceLogged = { plate -> "No maintenance records logged yet for $plate." },
-    addFirstServiceRecord = "+ Add First Service Record",
-    receiptLabel = "Receipt",
-    updateOdometerTitle = { plate -> "Update Odometer ($plate)" },
-    newMileageKm = "New Mileage (km)",
-    saveAndRecalculate = "Save & Recalculate",
-    cancel = "Cancel",
-    confirm = "Confirm",
-    addVehicleTitle = "Add Vehicle to Garage",
-    malaysianCarModel = "Malaysian Car Model",
-    plateNo = "Plate No.",
-    plateRequiredError = "Please enter your car plate number",
-    yearLabel = "Year",
-    currentOdometerKm = "Current Odometer (km)",
-    addVehicleButton = "Add Vehicle",
+    override val myGarageProHeader: (Int) -> String = { count -> "MY GARAGE ($count/10 PRO)" }
+    override val myGarageFreeHeader: (Int) -> String = { count -> "MY GARAGE ($count/1 FREE TIER)" }
+    override val addCar = "Add Car"
+    override val emptyGarageTitle = "Your Garage is Empty"
+    override val emptyGarageSubtitle = "No vehicles are pre-filled. Choose your car model, plate number, and current odometer to start tracking maintenance and OEM specs."
+    override val emptyGarageAddFirstCar = "+ Add Your First Car"
+    override val emptyGarageBrowseSpecs = "Browse OEM Spec Guide"
+    override val oemSpecs = "OEM Specs"
+    override val currentOdometer = "CURRENT ODOMETER"
+    override val updateKm = "Update km"
+    override val nextOilLabel = "Next Oil"
+    override val leftLabel = "left"
+    override val overdueLabel = "overdue"
+    override val vehicleHealthStatus = "VEHICLE HEALTH & EXPIRY ALERTS"
+    override val recentMaintenanceTimeline = "Recent Maintenance Timeline"
+    override val logService = "Log Service"
+    override val noMaintenanceLogged: (String) -> String = { plate -> "No maintenance records logged yet for $plate." }
+    override val addFirstServiceRecord = "+ Add First Service Record"
+    override val receiptLabel = "Receipt"
+    override val updateOdometerTitle: (String) -> String = { plate -> "Update Odometer ($plate)" }
+    override val newMileageKm = "New Mileage (km)"
+    override val saveAndRecalculate = "Save & Recalculate"
+    override val cancel = "Cancel"
+    override val confirm = "Confirm"
+    override val addVehicleTitle = "Add Vehicle to Garage"
+    override val malaysianCarModel = "Malaysian Car Model"
+    override val plateNo = "Plate No."
+    override val plateRequiredError = "Please enter your car plate number"
+    override val yearLabel = "Year"
+    override val currentOdometerKm = "Current Odometer (km)"
+    override val addVehicleButton = "Add Vehicle"
+    override val roadTaxExpiryLabel = "Road Tax Expiry"
+    override val insuranceExpiryLabel = "Insurance Expiry"
+    override val roadTaxAndInsuranceTitle = "Road Tax & Insurance Reminders"
+    override val setExpiryReminder = "Set expiry date"
+    override val editReminders = "Edit"
+    override val notSetLabel = "Not set"
+    override val expiresInDaysShort: (Int) -> String = { days -> "${days}d left" }
+    override val expiredDaysAgoShort: (Int) -> String = { days -> "Expired ${days}d" }
+    override val clearDateLabel = "Clear"
+    override val saveReminders = "Save Reminders"
+    override val carDetailsBadge = "Details"
+    override val vehicleDetailsTitle = "Vehicle Details"
+    override val loggedServicesSummary = "Logged Services"
+    override val servicesCountAmount: (Int, String) -> String = { count, total -> "$count record(s) • $total" }
+    override val removeCarFromGarage = "Remove Car from Garage"
+    override val removeCarConfirmTitle: (String) -> String = { plate -> "Remove $plate?" }
+    override val removeCarConfirmBody: (String, String, Int) -> String = { model, plate, logCount ->
+        if (logCount > 0) {
+            "This will permanently remove $model ($plate), along with $logCount service record(s) and receipt photos from your garage."
+        } else {
+            "This will remove $model ($plate) from your garage."
+        }
+    }
+    override val removeCarConfirmAction = "Remove Car"
 
-    statusOverdue = "Overdue",
-    statusDueSoon = "Due Soon",
-    statusUpToDate = "Up to Date",
-    statusWarrantyExpired = "Warranty Expired",
-    statusWarrantyActive = "Warranty Active",
-    oilOverdueDetail = { km -> "Engine Oil & Filter overdue by $km!" },
-    oilDueSoonDetail = { km, date -> "Engine Oil & Filter due in $km ($date)" },
-    oilUpToDateDetail = { km, date -> "Engine Oil & Filter • Next due: $km or $date" },
-    batteryExpiredDetail = { days -> "Battery Warranty expired $days days ago" },
-    batteryExpiringSoonDetail = { days -> "Battery Warranty Expiring in $days days" },
-    batteryActiveDetail = { days -> "Battery protected ($days days remaining)" },
-    aircondOverdueDetail = { km -> "Aircond Cabin Filter / Alignment check ($km past interval)" },
-    aircondDueSoonDetail = { km -> "Aircond / Alignment check due in $km" },
+    override val statusOverdue = "Expired / Due"
+    override val statusDueSoon = "Due Soon"
+    override val statusUpToDate = "Up to Date"
+    override val statusWarrantyExpired = "Warranty Expired"
+    override val statusWarrantyActive = "Warranty Active"
+    override val oilOverdueDetail: (String) -> String = { km -> "Engine Oil & Filter overdue by $km!" }
+    override val oilDueSoonDetail: (String, String) -> String = { km, date -> "Engine Oil & Filter due in $km ($date)" }
+    override val oilUpToDateDetail: (String, String) -> String = { km, date -> "Engine Oil & Filter • Next due: $km or $date" }
+    override val roadTaxExpiredDetail: (Int, String) -> String = { days, date -> "Road Tax expired $days days ago ($date)! Renew immediately." }
+    override val roadTaxExpiringSoonDetail: (Int, String) -> String = { days, date -> "Road Tax expiring in $days days ($date)!" }
+    override val roadTaxActiveDetail: (Int, String) -> String = { days, date -> "Road Tax active ($days days left • $date)" }
+    override val insuranceExpiredDetail: (Int, String) -> String = { days, date -> "Vehicle Insurance expired $days days ago ($date)! Renew now." }
+    override val insuranceExpiringSoonDetail: (Int, String) -> String = { days, date -> "Vehicle Insurance expiring in $days days ($date)!" }
+    override val insuranceActiveDetail: (Int, String) -> String = { days, date -> "Vehicle Insurance active ($days days left • $date)" }
+    override val batteryExpiredDetail: (Int) -> String = { days -> "Battery Warranty expired $days days ago" }
+    override val batteryExpiringSoonDetail: (Int) -> String = { days -> "Battery Warranty Expiring in $days days" }
+    override val batteryActiveDetail: (Int) -> String = { days -> "Battery protected ($days days remaining)" }
+    override val aircondOverdueDetail: (String) -> String = { km -> "Aircond Cabin Filter / Alignment check ($km past interval)" }
+    override val aircondDueSoonDetail: (String) -> String = { km -> "Aircond / Alignment check due in $km" }
 
-    workshopQuoteChecker = "WORKSHOP QUOTE CHECKER",
-    oemSpecGuideTitle = "Malaysian OEM Spec & Parts Guide",
-    oemVerified = "OEM Verified",
-    databaseCoverageBadge = { brands, models -> "$brands Brands · $models Models (1985–2026)" },
-    carBrandLabel = "Car Brand",
-    allBrandsLabel = "All Brands",
-    searchSpecsPlaceholder = "Search model, engine, or part no. (e.g. Vios, 2NR-VE, 90915)",
-    noMatchingModels = "No vehicles match your search. Try another brand or part number.",
-    officialSourcesTitle = "OEM Reference Sources",
-    compareQuoteTitle = "Compare Workshop Quote vs. Official Online Price",
-    compareQuoteSubtitle = "Verify mechanic quotes on the spot before approving work.",
-    componentLabel = "Component",
-    quoteRmLabel = "Quote (RM)",
-    officialStoreBenchmark = "Official Store Benchmark:",
-    diffVsOnlineAvg = "Difference vs. Online Avg:",
-    highMarkupAdvisory = { estSavings -> "High markup detected! Even factoring RM 20–35 workshop labour, buying from an Official Store below could save you ~$estSavings." },
-    moderateMarkupAdvisory = "Slightly above online price. Confirm if labour & disposal fees are included.",
-    fairPriceAdvisory = "Fair Malaysian workshop price (includes standard labour/convenience).",
-    oemSpecsSectionHeader = "OEM SPECIFICATIONS & VERIFIED PARTS LINKS",
-    estOnline = "Est. Online",
-    verifiedOfficialStore = "Verified Official Store",
-    buyAuthenticSpec = "Buy Authentic Spec",
+    override val workshopQuoteChecker = "WORKSHOP QUOTE CHECKER"
+    override val oemSpecGuideTitle = "Malaysian OEM Spec & Parts Guide"
+    override val oemVerified = "OEM Verified"
+    override val databaseCoverageBadge: (Int, Int) -> String = { brands, models -> "$brands Brands · $models Models (1985–2026)" }
+    override val carBrandLabel = "Car Brand"
+    override val allBrandsLabel = "All Brands"
+    override val searchSpecsPlaceholder = "Search model, engine, or part no. (e.g. Vios, 2NR-VE, 90915)"
+    override val noMatchingModels = "No vehicles match your search. Try another brand or part number."
+    override val officialSourcesTitle = "OEM Reference Sources"
+    override val compareQuoteTitle = "Compare Workshop Quote vs. Official Online Price"
+    override val compareQuoteSubtitle = "Verify mechanic quotes on the spot before approving work."
+    override val componentLabel = "Component"
+    override val quoteRmLabel = "Quote (RM)"
+    override val officialStoreBenchmark = "Official Store Benchmark:"
+    override val diffVsOnlineAvg = "Difference vs. Online Avg:"
+    override val highMarkupAdvisory: (String) -> String = { estSavings -> "High markup detected! Even factoring RM 20–35 workshop labour, buying from an Official Store below could save you ~$estSavings." }
+    override val moderateMarkupAdvisory = "Slightly above online price. Confirm if labour & disposal fees are included."
+    override val fairPriceAdvisory = "Fair Malaysian workshop price (includes standard labour/convenience)."
+    override val oemSpecsSectionHeader = "OEM SPECIFICATIONS & VERIFIED PARTS LINKS"
+    override val estOnline = "Est. Online"
+    override val verifiedOfficialStore = "Verified Official Store"
+    override val buyAuthenticSpec = "Buy Authentic Spec"
 
-    digitalMaintenanceVault = "DIGITAL MAINTENANCE VAULT",
-    logServiceReceiptWarranty = "Log Service, Receipt & Warranty",
-    logStorageCloudNotice = "Synced to your TulusCar Pro Cloud Firestore garage.",
-    logStorageLocalProNotice = "TulusCar Pro Testing Mode — saved locally on device.",
-    logStorageLocalNotice = "Guest / Free Tier stores records locally on your device.",
-    selectVehicle = "Select Vehicle",
-    serviceCategory = "Service Category",
-    serviceProviderType = "Service Provider Type",
-    workshopStoreNameOptional = "Workshop / Official Store Name (Optional)",
-    workshopStorePlaceholder = "e.g. Bengkel Maju / Shopee Mall Official",
-    serviceDate = "Service Date",
-    totalCostRm = "Total Cost (RM)",
-    currentMileageKm = "Current Mileage (km)",
-    nextDueKm = "Next Due (km)",
-    receiptPhotoLabel = "Receipt Photo (Camera / Photo Picker)",
-    takePhoto = "Take Photo",
-    gallery = "Gallery",
-    saving = "Saving...",
-    trackPartsWarranty = "Track Parts Warranty",
-    warrantyHint = "Ideal for batteries, tyres & absorbers",
-    warrantyPreview = "Warranty Preview:",
-    monthsShort = "Mo",
-    expiredLabel = "Expired",
-    daysLeftValidUntil = { days, date -> "$days days left — Valid until $date" },
-    notesPartNumbers = "Notes / Part Numbers Used",
-    notesPlaceholder = "e.g. 0W-20 FS + OEM Oil Filter 15601-P2A12",
-    saveToDigitalLogbook = "Save to Digital Logbook",
-    logEmptyGarageTitle = "Add a Car in My Garage First",
-    logEmptyGarageSubtitle = "Your garage has no vehicles yet. Add your car first so services, receipts, and warranties are tied to it.",
-    goToGarageAddCar = "Go to Garage & Add Car",
+    override val digitalMaintenanceVault = "DIGITAL MAINTENANCE VAULT"
+    override val logServiceReceiptWarranty = "Log Service, Receipt & Warranty"
+    override val logStorageCloudNotice = "Synced to your TulusCar Pro cloud garage."
+    override val logStorageLocalProNotice = "TulusCar Pro Testing Mode — saved locally on device."
+    override val logStorageLocalNotice = "Guest / Free Tier stores records locally on your device."
+    override val selectVehicle = "Select Vehicle"
+    override val serviceCategory = "Service Category"
+    override val serviceProviderType = "Service Provider Type"
+    override val workshopStoreNameOptional = "Workshop / Official Store Name (Optional)"
+    override val workshopStorePlaceholder = "e.g. Bengkel Maju / Shopee Mall Official"
+    override val serviceDate = "Service Date"
+    override val totalCostRm = "Total Cost (RM)"
+    override val currentMileageKm = "Current Mileage (km)"
+    override val nextDueKm = "Next Due (km)"
+    override val receiptPhotoLabel = "Receipt Photo (Camera / Photo Picker)"
+    override val takePhoto = "Take Photo"
+    override val gallery = "Gallery"
+    override val saving = "Saving..."
+    override val trackPartsWarranty = "Track Parts Warranty"
+    override val warrantyHint = "Ideal for batteries, tyres & absorbers"
+    override val warrantyPreview = "Warranty Preview:"
+    override val monthsShort = "Mo"
+    override val expiredLabel = "Expired"
+    override val daysLeftValidUntil: (Int, String) -> String = { days, date -> "$days days left — Valid until $date" }
+    override val notesPartNumbers = "Notes / Part Numbers Used"
+    override val notesPlaceholder = "e.g. 0W-20 FS + OEM Oil Filter 15601-P2A12"
+    override val saveToDigitalLogbook = "Save to Digital Logbook"
+    override val logEmptyGarageTitle = "Add a Car in My Garage First"
+    override val logEmptyGarageSubtitle = "Your garage has no vehicles yet. Add your car first so services, receipts, and warranties are tied to it."
+    override val goToGarageAddCar = "Go to Garage & Add Car"
 
-    ownershipAnalytics = "OWNERSHIP ANALYTICS",
-    expensesResaleValue = "Expenses & Resale Value",
-    expensesEmptyTitle = "No Vehicles Added Yet",
-    expensesEmptySubtitle = "Add your car in My Garage and log your first service to view RM spend analytics and generate a PDF Resale Dossier.",
-    allGarageVehicles = "All Garage Vehicles",
-    thisMonth = "THIS MONTH",
-    yearToDate = "YEAR-TO-DATE",
-    costPerKm = "COST / KM",
-    spendBreakdownByCategory = "Spend Breakdown by Category",
-    totalLabel = "Total",
-    recordsLabel = "RECORDS",
-    tulusProResaleTool = "TULUSCAR PRO RESALE TOOL",
-    boostResaleTitle = "Boost Your Used Car Value with Verified Service Proof",
-    boostResaleSubtitle = "Export an official A4 dossier showing verified mileage progression, workshop receipts, and warranty records for Mudah / Carro / Carsome buyers.",
-    generateResaleCertificate = "Generate Verified Resale Service Certificate (PDF)",
-    resaleCertificateTitle = { plate -> "Resale Certificate ($plate)" },
-    printSavePdf = "Print / Save PDF",
-    vehicleHealthServiceDossier = "VEHICLE HEALTH & SERVICE DOSSIER",
-    verifiedLogbook = "VERIFIED LOGBOOK",
-    generatedLabel = "Generated",
-    vehicleModelLabel = "VEHICLE MODEL",
-    plateYearLabel = "PLATE / YEAR",
-    verifiedOdometerLabel = "VERIFIED ODOMETER",
-    loggedInvestmentLabel = "LOGGED INVESTMENT",
-    oemSpecBaseline = "OEM Spec Baseline",
-    verifiedMileageProgression = "VERIFIED MILEAGE PROGRESSION",
-    currentLabel = "Current",
-    itemizedServiceLedger = "ITEMIZED SERVICE & MAINTENANCE LEDGER",
-    attachedOfficialReceipts = "ATTACHED OFFICIAL RECEIPTS",
+    override val ownershipAnalytics = "OWNERSHIP ANALYTICS"
+    override val expensesResaleValue = "Expenses & Resale Value"
+    override val expensesEmptyTitle = "No Vehicles Added Yet"
+    override val expensesEmptySubtitle = "Add your car in My Garage and log your first service to view RM spend analytics and generate a PDF Resale Dossier."
+    override val allGarageVehicles = "All Garage Vehicles"
+    override val thisMonth = "THIS MONTH"
+    override val yearToDate = "YEAR-TO-DATE"
+    override val costPerKm = "COST / KM"
+    override val spendBreakdownByCategory = "Spend Breakdown by Category"
+    override val totalLabel = "Total"
+    override val recordsLabel = "RECORDS"
+    override val tulusProResaleTool = "TULUSCAR PRO RESALE TOOL"
+    override val boostResaleTitle = "Boost Your Used Car Value with Verified Service Proof"
+    override val boostResaleSubtitle = "Export an official A4 dossier showing verified mileage progression, workshop receipts, and warranty records for Mudah / Carro / Carsome buyers."
+    override val generateResaleCertificate = "Generate Verified Resale Service Certificate (PDF)"
+    override val resaleCertificateTitle: (String) -> String = { plate -> "Resale Certificate ($plate)" }
+    override val printSavePdf = "Print / Save PDF"
+    override val vehicleHealthServiceDossier = "VEHICLE HEALTH & SERVICE DOSSIER"
+    override val verifiedLogbook = "VERIFIED LOGBOOK"
+    override val generatedLabel = "Generated"
+    override val vehicleModelLabel = "VEHICLE MODEL"
+    override val plateYearLabel = "PLATE / YEAR"
+    override val verifiedOdometerLabel = "VERIFIED ODOMETER"
+    override val loggedInvestmentLabel = "LOGGED INVESTMENT"
+    override val oemSpecBaseline = "OEM Spec Baseline"
+    override val verifiedMileageProgression = "VERIFIED MILEAGE PROGRESSION"
+    override val currentLabel = "Current"
+    override val itemizedServiceLedger = "ITEMIZED SERVICE & MAINTENANCE LEDGER"
+    override val attachedOfficialReceipts = "ATTACHED OFFICIAL RECEIPTS"
 
-    accountAndStorageSection = "TESTING MODE & STORAGE",
-    guestUserLabel = "Guest Mode (No Login Required)",
-    guestProUserLabel = "Guest Pro Mode (Testing)",
-    signedInWithGoogle = "Signed in with Google",
-    guestModeDesc = "No account needed — test both Guest (Free) & Pro Plan locally on this device. Optional Google Sign-In enables Cloud Sync.",
-    activeStorageMode = "Active Storage:",
-    storageCloudFirestore = "Cloud Firestore (Pro)",
-    storageLocalProDevice = "Local Device (Pro Testing)",
-    storageLocalDevice = "Local Device (Guest Free)",
-    signOut = "Sign Out (Return to Guest)",
-    switchAccountOrLogin = "Sign In with Google (Optional Cloud Sync)",
-    appearanceAndLanguage = "LANGUAGE & APPEARANCE",
-    planControlTitle = "Switch Mode: Guest Free vs. Pro Plan",
-    planControlSubtitle = "No login required. Toggle Pro on to unlock 10 vehicles, warranty alerts & PDF Resale Dossier.",
-    activePlanStatus = "Active Plan Status:",
-    proActiveBadge = "TulusCar Pro (Cloud)",
-    proLocalActiveBadge = "TulusCar Pro (Guest Test)",
-    freeActiveBadge = "Guest Free Tier (Local)",
-    monthly = "Monthly",
-    yearly = "Yearly",
-    save28 = "Save 28%",
-    freeTierTitle = "Guest / Free Tier",
-    currentBadge = "Current",
-    activeBadge = "Active",
-    perMonth = " / month",
-    perYear = " / year",
-    freeTierDesc = "Instant access with zero login required for solo Malaysian car owners.",
-    freeTierFeatures = listOf(
+    override val accountAndStorageSection = "ACCOUNT & CLOUD STORAGE"
+    override val guestUserLabel = "Guest Mode (Local Storage Only)"
+    override val guestProUserLabel = "Guest Pro Mode (Local Testing)"
+    override val signedInTulusAccount = "TulusCar Cloud Account"
+    override val guestModeDesc = "Recommendation: To save & back up your data in the cloud when connected to the internet, create your own TulusCar account (no Google account required)."
+    override val activeStorageMode = "Active Storage:"
+    override val storageCloudFirestore = "Cloud Storage (Online)"
+    override val storageCloudOfflineQueued = "Local Cache (Sync on Internet)"
+    override val storageLocalProDevice = "Local Device (Pro Testing)"
+    override val storageLocalDevice = "Local Device (Guest Mode)"
+    override val signOut = "Sign Out (Return to Guest)"
+    override val switchAccountOrLogin = "Create Account / Sign In (No Google Needed)"
+    override val appearanceAndLanguage = "LANGUAGE & APPEARANCE"
+    override val planControlTitle = "Switch Mode: Free vs. Pro Plan"
+    override val planControlSubtitle = "Create an account for cloud backup, or toggle Pro to unlock 10 vehicles & PDF Resale Dossier."
+    override val proGuestDummyPaymentNotice = "Guest Mode Notice: Accessing Pro Mode uses a dummy payment only — no real payment or charge is required."
+    override val activePlanStatus = "Active Plan Status:"
+    override val proActiveBadge = "TulusCar Pro (Cloud)"
+    override val proLocalActiveBadge = "TulusCar Pro (Guest Test)"
+    override val freeActiveBadge = "Free Tier"
+    override val monthly = "Monthly"
+    override val yearly = "Yearly"
+    override val save28 = "Save 28%"
+    override val freeTierTitle = "Free Tier"
+    override val currentBadge = "Current"
+    override val activeBadge = "Active"
+    override val perMonth = " / month"
+    override val perYear = " / year"
+    override val freeTierDesc = "Use offline as Guest, or create your own TulusCar account to save in the cloud when online."
+    override val freeTierFeatures = listOf(
         "1 Vehicle in Garage",
-        "Zero Login Required (Guest Mode)",
-        "Local Device Storage (Offline Ready)",
-        "Full Malaysian Car Spec Guide"
-    ),
-    proTierTitle = "TulusCar Pro",
-    proTierYearlySub = "RM 4.99/mo equivalent — Save 28% vs monthly.",
-    proTierMonthlySub = "Or RM 59.90 / year (Save 28%).",
-    proTierFeatures = listOf(
+        "Optional TulusCar Account (No Google Account Needed)",
+        "Auto-Saves to Cloud When Online",
+        "Full Malaysian Car Spec Guide & Road Tax Reminders"
+    )
+    override val proTierTitle = "TulusCar Pro"
+    override val proTierYearlySub = "RM 4.99/mo equivalent — Save 28% vs monthly."
+    override val proTierMonthlySub = "Or RM 59.90 / year (Save 28%)."
+    override val proTierFeatures = listOf(
         "Up to 10 Household Vehicles",
-        "Instant Testing Without Login (or Optional Cloud Sync)",
-        "Visual Warranty Expiry Alerts",
+        "Cloud Backup Sync When Online (With Account)",
+        "Road Tax, Insurance & Warranty Expiry Alerts",
         "Unlimited Receipt Photo Vault",
         "One-Tap PDF Resale Service Dossier"
-    ),
-    switchBackToFree = "Switch Back to Guest Free",
-    activateProPlan = "Activate Pro Plan (Demo Checkout)",
-    vaultAndBackupTitle = "DATA VAULT & BACKUP",
-    localDeviceStorageUsed = "Local Device Storage Used",
-    cloudSyncStatusLabel = "Storage Engine",
-    cloudSyncReady = "Cloud Firestore Synced",
-    offlineReady = "Local Offline Ready",
-    backupJson = "Backup JSON",
-    resetDemoData = "Clear Garage Data",
-    resetConfirmTitle = "Clear All Garage Data?",
-    resetConfirmBody = "This removes all vehicles, service logs, and receipt photos so the next client starts with an empty garage.",
-    resetDemoConfirm = "Clear All",
+    )
+    override val switchBackToFree = "Switch Back to Free Tier"
+    override val activateProPlan = "Activate Pro Plan (Dummy Payment)"
+    override val vaultAndBackupTitle = "DATA VAULT & BACKUP"
+    override val localDeviceStorageUsed = "Local Device Storage Used"
+    override val cloudSyncStatusLabel = "Cloud Sync Status"
+    override val cloudSyncReady = "Cloud Synced (Online)"
+    override val offlineReady = "Saved Locally (Offline Safe)"
+    override val backupJson = "Backup JSON"
+    override val resetDemoData = "Clear Garage Data"
+    override val resetConfirmTitle = "Clear All Garage Data?"
+    override val resetConfirmBody = "This removes all vehicles, service logs, and receipt photos so the next client starts with an empty garage."
+    override val resetDemoConfirm = "Clear All"
 
-    unlockProTitle = "Unlock TulusCar Pro",
-    viewProPlans = "View Pro Plans",
-    stayOnFree = "Stay on Free",
+    override val unlockProTitle = "Unlock TulusCar Pro"
+    override val viewProPlans = "View Pro Plans"
+    override val stayOnFree = "Stay on Free"
 
-    checkoutTitle = "TulusCar Pro Checkout",
-    checkoutSandboxBadge = "DEMO / SANDBOX",
-    checkoutSandboxNotice = "Simulated Malaysian sandbox checkout — no real money or bank account will be charged.",
-    checkoutBillingAccount = "Active Mode",
-    checkoutSelectMethod = "Select Payment Method (Demo)",
-    checkoutMethodFpx = "FPX Online Banking",
-    checkoutMethodFpxSub = "Maybank2u, CIMB Clicks, Public Bank, RHB",
-    checkoutMethodTng = "Touch 'n Go eWallet",
-    checkoutMethodTngSub = "Instant eWallet sandbox approval",
-    checkoutMethodDuitNow = "DuitNow QR",
-    checkoutMethodDuitNowSub = "Any Malaysian banking app or eWallet",
-    checkoutMethodCard = "Visa / Mastercard (Test Card)",
-    checkoutMethodCardSub = "Debit / Credit Card •••• 4242",
-    checkoutPayButton = { amount -> "Pay $amount Now (Demo)" },
-    checkoutProcessing = { method -> "Simulating $method approval..." },
-    checkoutSuccessTitle = "Payment Successful (Demo)!",
-    checkoutSuccessSub = "Your TulusCar Pro Cloud Sync is now active and synced to Cloud Firestore.",
-    checkoutSuccessLocalSub = "TulusCar Pro is now active in Guest Testing mode (saved locally on this device).",
-    checkoutRefLabel = "Sandbox Ref",
-    checkoutAmountPaidLabel = "Amount",
-    checkoutMethodUsedLabel = "Method",
-    checkoutStatusPaidDemo = "PAID (SANDBOX)",
-    checkoutDoneButton = "Done — Open Pro Garage"
-)
+    override val checkoutTitle = "TulusCar Pro Checkout"
+    override val checkoutSandboxBadge = "DEMO / SANDBOX"
+    override val checkoutSandboxNotice = "Simulated Malaysian sandbox checkout — no real money or bank account will be charged."
+    override val checkoutBillingAccount = "Active Mode"
+    override val checkoutSelectMethod = "Select Payment Method (Demo)"
+    override val checkoutMethodFpx = "FPX Online Banking"
+    override val checkoutMethodFpxSub = "Maybank2u, CIMB Clicks, Public Bank, RHB"
+    override val checkoutMethodTng = "Touch 'n Go eWallet"
+    override val checkoutMethodTngSub = "Instant eWallet sandbox approval"
+    override val checkoutMethodDuitNow = "DuitNow QR"
+    override val checkoutMethodDuitNowSub = "Any Malaysian banking app or eWallet"
+    override val checkoutMethodCard = "Visa / Mastercard (Test Card)"
+    override val checkoutMethodCardSub = "Debit / Credit Card •••• 4242"
+    override val checkoutPayButton: (String) -> String = { amount -> "Pay $amount Now (Demo)" }
+    override val checkoutProcessing: (String) -> String = { method -> "Simulating $method approval..." }
+    override val checkoutSuccessTitle = "Payment Successful (Demo)!"
+    override val checkoutSuccessSub = "Your TulusCar Pro Cloud Sync is now active and synced to your cloud garage."
+    override val checkoutSuccessLocalSub = "TulusCar Pro is now active in Guest Testing mode (saved locally on this device)."
+    override val checkoutRefLabel = "Sandbox Ref"
+    override val checkoutAmountPaidLabel = "Amount"
+    override val checkoutMethodUsedLabel = "Method"
+    override val checkoutStatusPaidDemo = "PAID (SANDBOX)"
+    override val checkoutDoneButton = "Done — Open Pro Garage"
+}
 
-val MsStrings = TulusStrings(
-    appName = "TulusCar",
-    tagline = "Telus. Adil. Tentu.",
-    tabGarage = "Garaj",
-    tabSpecs = "Spek & Beli",
-    tabLog = "+ Rekod",
-    tabExpenses = "Belanja",
-    tabPro = "Pro / Akaun",
+object MsStrings : TulusStrings {
+    override val appName = "TulusCar"
+    override val tagline = "Telus. Adil. Tentu."
+    override val tabGarage = "Garaj"
+    override val tabSpecs = "Spek & Beli"
+    override val tabLog = "+ Rekod"
+    override val tabExpenses = "Belanja"
+    override val tabPro = "Pro / Akaun"
 
-    authSubtitle = "Buku log penyelenggaraan kereta Malaysia, panduan spek OEM & alat ganti sah.",
-    authCloudNote = "Pilih mod penggunaan TulusCar. Pelan Percuma menyimpan semua data dalam peranti; TulusCar Pro menyegerakkan data ke Cloud Firestore dengan Log Masuk Google.",
-    signInWithGoogle = "Log Masuk dengan Google",
-    signingIn = "Sedang log masuk...",
-    continueAsGuest = "Teruskan sebagai Tetamu (Storan Peranti)",
-    freeLocalBullet = "Pelan Percuma (Tetamu atau Akaun Google): Disimpan dalam storan peranti",
-    proCloudBullet = "TulusCar Pro (Akaun Google): Disimpan dalam Cloud Firestore (hingga 10 kereta)",
-    languageLabel = "Bahasa",
-    themeLabel = "Tema",
-    themeSystem = "Sistem",
-    themeLight = "Cerah",
-    themeDark = "Gelap",
+    override val authSubtitle = "Buku log penyelenggaraan kereta Malaysia, panduan spek OEM & alat ganti sah."
+    override val authCloudNote = "Mod Tetamu berfungsi secara luar talian pada peranti ini. Jika mahu simpan data anda di awan apabila bersambung internet, cipta akaun TulusCar anda sendiri (tanpa perlu akaun Google)."
+    override val createAccountLabel = "Cipta Akaun TulusCar"
+    override val signInAccountLabel = "Log Masuk"
+    override val usernameLabel = "Username"
+    override val usernameHint = "Huruf, nombor, '.', '_' atau '-' (cth: ahmad_myvi) — diguna untuk log masuk"
+    override val emailLabel = "Emel / Gmail"
+    override val gmailAssuranceTitle = "Kenapa kami perlukan Gmail / Emel anda?"
+    override val gmailAssuranceBody = "Gmail anda hanya digunakan sebagai pengesahan sandaran awan dan untuk menghantar pautan tetapan semula jika anda terlupa kata laluan. Kami TIDAK meminta akses akaun Google anda, tidak menghantar spam, dan tidak berkongsi emel anda dengan mana-mana pihak."
+    override val passwordLabel = "Kata Laluan (min. 6 aksara)"
+    override val signInPasswordLabel = "Kata Laluan"
+    override val forgotPasswordLabel = "Lupa Kata Laluan?"
+    override val creatingAccountLabel = "Mencipta akaun..."
+    override val signingIn = "Sedang log masuk..."
+    override val continueAsGuest = "Teruskan sebagai Tetamu (Storan Peranti)"
+    override val freeLocalBullet = "Mod Tetamu: Disimpan secara tempatan pada peranti sahaja"
+    override val proCloudBullet = "Akaun TulusCar (Tanpa Akaun Google): Disimpan automatik ke awan bila ada internet"
+    override val cloudRecommendationTitle = "Saranan: Simpan Data Anda di Awan"
+    override val cloudRecommendationBody = "Rekod anda kini disimpan pada peranti ini sahaja (Mod Tetamu). Jika mahu simpan dan sandarkan rekod kenderaan, servis serta peringatan cukai jalan di awan apabila disambungkan dengan internet, sila cipta akaun TulusCar anda sendiri — tanpa menggunakan akaun Google."
+    override val cloudRecommendationCta = "Buat Akaun / Log Masuk"
+    override val noGoogleNeededNote = "Tidak perlu log masuk akaun Google — cipta akaun terus guna username & kata laluan anda sendiri."
+    override val internetOnlineCloudSynced = "Internet Disambung — Disimpan ke Awan"
+    override val internetOfflineSavedLocally = "Luar Talian — Disimpan di peranti, auto-segerak bila ada internet"
+    override val syncNowLabel = "Segerak Sekarang"
+    override val languageLabel = "Bahasa"
+    override val themeLabel = "Tema"
+    override val themeSystem = "Sistem"
+    override val themeLight = "Cerah"
+    override val themeDark = "Gelap"
 
-    myGarageProHeader = { count -> "GARAJ SAYA ($count/10 PRO)" },
-    myGarageFreeHeader = { count -> "GARAJ SAYA ($count/1 PERCUMA)" },
-    addCar = "Tambah Kereta",
-    emptyGarageTitle = "Garaj Anda Kosong",
-    emptyGarageSubtitle = "Tiada kereta dipraisi. Pilih model kereta, nombor plat dan odometer semasa anda untuk mula merekod servis serta spek OEM.",
-    emptyGarageAddFirstCar = "+ Tambah Kereta Pertama",
-    emptyGarageBrowseSpecs = "Lihat Panduan Spek OEM",
-    oemSpecs = "Spek OEM",
-    currentOdometer = "ODOMETER SEMASA",
-    updateKm = "Kemaskini km",
-    nextOilLabel = "Minyak Seterusnya",
-    leftLabel = "baki",
-    overdueLabel = "lewat",
-    vehicleHealthStatus = "STATUS KESIHATAN KENDERAAN",
-    recentMaintenanceTimeline = "Garis Masa Penyelenggaraan Terkini",
-    logService = "Rekod Servis",
-    noMaintenanceLogged = { plate -> "Belum ada rekod servis untuk $plate." },
-    addFirstServiceRecord = "+ Tambah Rekod Servis Pertama",
-    receiptLabel = "Resit",
-    updateOdometerTitle = { plate -> "Kemaskini Odometer ($plate)" },
-    newMileageKm = "Jarak Perbatuan Baharu (km)",
-    saveAndRecalculate = "Simpan & Kira Semula",
-    cancel = "Batal",
-    confirm = "Sahkan",
-    addVehicleTitle = "Tambah Kenderaan ke Garaj",
-    malaysianCarModel = "Model Kereta Malaysia",
-    plateNo = "No. Plat",
-    plateRequiredError = "Sila masukkan nombor plat kereta anda",
-    yearLabel = "Tahun",
-    currentOdometerKm = "Odometer Semasa (km)",
-    addVehicleButton = "Tambah Kenderaan",
+    override val myGarageProHeader: (Int) -> String = { count -> "GARAJ SAYA ($count/10 PRO)" }
+    override val myGarageFreeHeader: (Int) -> String = { count -> "GARAJ SAYA ($count/1 PERCUMA)" }
+    override val addCar = "Tambah Kereta"
+    override val emptyGarageTitle = "Garaj Anda Kosong"
+    override val emptyGarageSubtitle = "Tiada kereta dipraisi. Pilih model kereta, nombor plat dan odometer semasa anda untuk mula merekod servis serta spek OEM."
+    override val emptyGarageAddFirstCar = "+ Tambah Kereta Pertama"
+    override val emptyGarageBrowseSpecs = "Lihat Panduan Spek OEM"
+    override val oemSpecs = "Spek OEM"
+    override val currentOdometer = "ODOMETER SEMASA"
+    override val updateKm = "Kemaskini km"
+    override val nextOilLabel = "Minyak Seterusnya"
+    override val leftLabel = "baki"
+    override val overdueLabel = "lewat"
+    override val vehicleHealthStatus = "STATUS KESIHATAN & PERINGATAN TAMAT TEMPOH"
+    override val recentMaintenanceTimeline = "Garis Masa Penyelenggaraan Terkini"
+    override val logService = "Rekod Servis"
+    override val noMaintenanceLogged: (String) -> String = { plate -> "Belum ada rekod servis untuk $plate." }
+    override val addFirstServiceRecord = "+ Tambah Rekod Servis Pertama"
+    override val receiptLabel = "Resit"
+    override val updateOdometerTitle: (String) -> String = { plate -> "Kemaskini Odometer ($plate)" }
+    override val newMileageKm = "Jarak Perbatuan Baharu (km)"
+    override val saveAndRecalculate = "Simpan & Kira Semula"
+    override val cancel = "Batal"
+    override val confirm = "Sahkan"
+    override val addVehicleTitle = "Tambah Kenderaan ke Garaj"
+    override val malaysianCarModel = "Model Kereta Malaysia"
+    override val plateNo = "No. Plat"
+    override val plateRequiredError = "Sila masukkan nombor plat kereta anda"
+    override val yearLabel = "Tahun"
+    override val currentOdometerKm = "Odometer Semasa (km)"
+    override val addVehicleButton = "Tambah Kenderaan"
+    override val roadTaxExpiryLabel = "Tamat Tempoh Cukai Jalan"
+    override val insuranceExpiryLabel = "Tamat Tempoh Insurans"
+    override val roadTaxAndInsuranceTitle = "Peringatan Cukai Jalan & Insurans"
+    override val setExpiryReminder = "Tetapkan tarikh tamat"
+    override val editReminders = "Ubah"
+    override val notSetLabel = "Belum ditetapkan"
+    override val expiresInDaysShort: (Int) -> String = { days -> "Baki $days hari" }
+    override val expiredDaysAgoShort: (Int) -> String = { days -> "Tamat $days hari" }
+    override val clearDateLabel = "Padam"
+    override val saveReminders = "Simpan Peringatan"
+    override val carDetailsBadge = "Butiran"
+    override val vehicleDetailsTitle = "Butiran Kenderaan"
+    override val loggedServicesSummary = "Rekod Servis"
+    override val servicesCountAmount: (Int, String) -> String = { count, total -> "$count rekod • $total" }
+    override val removeCarFromGarage = "Buang Kereta dari Garaj"
+    override val removeCarConfirmTitle: (String) -> String = { plate -> "Buang $plate?" }
+    override val removeCarConfirmBody: (String, String, Int) -> String = { model, plate, logCount ->
+        if (logCount > 0) {
+            "Tindakan ini akan memadam $model ($plate), berserta $logCount rekod servis dan foto resit daripada garaj anda."
+        } else {
+            "Tindakan ini akan membuang $model ($plate) daripada garaj anda."
+        }
+    }
+    override val removeCarConfirmAction = "Buang Kereta"
 
-    statusOverdue = "Tertunggak",
-    statusDueSoon = "Hampir Tiba",
-    statusUpToDate = "Terkini",
-    statusWarrantyExpired = "Waranti Tamat",
-    statusWarrantyActive = "Waranti Aktif",
-    oilOverdueDetail = { km -> "Minyak Enjin & Penapis tertunggak sebanyak $km!" },
-    oilDueSoonDetail = { km, date -> "Minyak Enjin & Penapis perlu diservis dalam $km ($date)" },
-    oilUpToDateDetail = { km, date -> "Minyak Enjin & Penapis • Seterusnya: $km atau $date" },
-    batteryExpiredDetail = { days -> "Waranti Bateri tamat $days hari lalu" },
-    batteryExpiringSoonDetail = { days -> "Waranti Bateri akan tamat dalam $days hari" },
-    batteryActiveDetail = { days -> "Bateri dilindungi (baki $days hari)" },
-    aircondOverdueDetail = { km -> "Penapis Kabin Aircond / Penjajaran ($km melebihi selang)" },
-    aircondDueSoonDetail = { km -> "Pemeriksaan Aircond / Penjajaran dalam $km" },
+    override val statusOverdue = "Tertunggak / Tamat"
+    override val statusDueSoon = "Hampir Tamat"
+    override val statusUpToDate = "Terkini"
+    override val statusWarrantyExpired = "Waranti Tamat"
+    override val statusWarrantyActive = "Waranti Aktif"
+    override val oilOverdueDetail: (String) -> String = { km -> "Minyak Enjin & Penapis tertunggak sebanyak $km!" }
+    override val oilDueSoonDetail: (String, String) -> String = { km, date -> "Minyak Enjin & Penapis perlu diservis dalam $km ($date)" }
+    override val oilUpToDateDetail: (String, String) -> String = { km, date -> "Minyak Enjin & Penapis • Seterusnya: $km atau $date" }
+    override val roadTaxExpiredDetail: (Int, String) -> String = { days, date -> "Cukai Jalan telah tamat tempoh $days hari lalu ($date)! Sila perbaharui segera." }
+    override val roadTaxExpiringSoonDetail: (Int, String) -> String = { days, date -> "Cukai Jalan akan tamat tempoh dalam $days hari ($date)!" }
+    override val roadTaxActiveDetail: (Int, String) -> String = { days, date -> "Cukai Jalan aktif (baki $days hari • $date)" }
+    override val insuranceExpiredDetail: (Int, String) -> String = { days, date -> "Insurans Kenderaan telah tamat tempoh $days hari lalu ($date)! Perbaharui segera." }
+    override val insuranceExpiringSoonDetail: (Int, String) -> String = { days, date -> "Insurans Kenderaan akan tamat tempoh dalam $days hari ($date)!" }
+    override val insuranceActiveDetail: (Int, String) -> String = { days, date -> "Insurans Kenderaan aktif (baki $days hari • $date)" }
+    override val batteryExpiredDetail: (Int) -> String = { days -> "Waranti Bateri tamat $days hari lalu" }
+    override val batteryExpiringSoonDetail: (Int) -> String = { days -> "Waranti Bateri akan tamat dalam $days hari" }
+    override val batteryActiveDetail: (Int) -> String = { days -> "Bateri dilindungi (baki $days hari)" }
+    override val aircondOverdueDetail: (String) -> String = { km -> "Penapis Kabin Aircond / Penjajaran ($km melebihi selang)" }
+    override val aircondDueSoonDetail: (String) -> String = { km -> "Pemeriksaan Aircond / Penjajaran dalam $km" }
 
-    workshopQuoteChecker = "SEMAK SEBUT HARGA BENGKEL",
-    oemSpecGuideTitle = "Panduan Spek OEM & Alat Ganti Malaysia",
-    oemVerified = "Disahkan OEM",
-    databaseCoverageBadge = { brands, models -> "$brands Jenama · $models Model (1985–2026)" },
-    carBrandLabel = "Jenama Kereta",
-    allBrandsLabel = "Semua Jenama",
-    searchSpecsPlaceholder = "Cari model, enjin, atau kod alat ganti (cth. Vios, 2NR-VE, 90915)",
-    noMatchingModels = "Tiada model sepadan ditemui. Cuba jenama atau kod bahagian lain.",
-    officialSourcesTitle = "Sumber Rujukan OEM",
-    compareQuoteTitle = "Banding Sebut Harga Bengkel vs. Harga Kedai Rasmi",
-    compareQuoteSubtitle = "Semak harga mekanik serta-merta sebelum bersetuju.",
-    componentLabel = "Komponen",
-    quoteRmLabel = "Sebut Harga (RM)",
-    officialStoreBenchmark = "Penanda Aras Kedai Rasmi:",
-    diffVsOnlineAvg = "Perbezaan vs. Purata Dalam Talian:",
-    highMarkupAdvisory = { estSavings -> "Harga agak tinggi dikesan! Walaupun termasuk upah bengkel RM 20–35, pembelian di Kedai Rasmi di bawah boleh menjimatkan ~$estSavings." },
-    moderateMarkupAdvisory = "Sedikit melebihi harga dalam talian. Pastikan kos upah & pelupusan dimasukkan.",
-    fairPriceAdvisory = "Harga bengkel Malaysia yang berpatutan (termasuk upah standard).",
-    oemSpecsSectionHeader = "SPESIFIKASI OEM & PAUTAN ALAT GANTI SAH",
-    estOnline = "Anggaran Talian",
-    verifiedOfficialStore = "Kedai Rasmi Disahkan",
-    buyAuthenticSpec = "Beli Spek Tulen",
+    override val workshopQuoteChecker = "SEMAK SEBUT HARGA BENGKEL"
+    override val oemSpecGuideTitle = "Panduan Spek OEM & Alat Ganti Malaysia"
+    override val oemVerified = "Disahkan OEM"
+    override val databaseCoverageBadge: (Int, Int) -> String = { brands, models -> "$brands Jenama · $models Model (1985–2026)" }
+    override val carBrandLabel = "Jenama Kereta"
+    override val allBrandsLabel = "Semua Jenama"
+    override val searchSpecsPlaceholder = "Cari model, enjin, atau kod alat ganti (cth. Vios, 2NR-VE, 90915)"
+    override val noMatchingModels = "Tiada model sepadan ditemui. Cuba jenama atau kod bahagian lain."
+    override val officialSourcesTitle = "Sumber Rujukan OEM"
+    override val compareQuoteTitle = "Banding Sebut Harga Bengkel vs. Harga Kedai Rasmi"
+    override val compareQuoteSubtitle = "Semak harga mekanik serta-merta sebelum bersetuju."
+    override val componentLabel = "Komponen"
+    override val quoteRmLabel = "Sebut Harga (RM)"
+    override val officialStoreBenchmark = "Penanda Aras Kedai Rasmi:"
+    override val diffVsOnlineAvg = "Perbezaan vs. Purata Dalam Talian:"
+    override val highMarkupAdvisory: (String) -> String = { estSavings -> "Harga agak tinggi dikesan! Walaupun termasuk upah bengkel RM 20–35, pembelian di Kedai Rasmi di bawah boleh menjimatkan ~$estSavings." }
+    override val moderateMarkupAdvisory = "Sedikit melebihi harga dalam talian. Pastikan kos upah & pelupusan dimasukkan."
+    override val fairPriceAdvisory = "Harga bengkel Malaysia yang berpatutan (termasuk upah standard)."
+    override val oemSpecsSectionHeader = "SPESIFIKASI OEM & PAUTAN ALAT GANTI SAH"
+    override val estOnline = "Anggaran Talian"
+    override val verifiedOfficialStore = "Kedai Rasmi Disahkan"
+    override val buyAuthenticSpec = "Beli Spek Tulen"
 
-    digitalMaintenanceVault = "PETI BESI PENYELENGGARAAN DIGITAL",
-    logServiceReceiptWarranty = "Rekod Servis, Resit & Waranti",
-    logStorageCloudNotice = "Disegerakkan ke awan Cloud Firestore TulusCar Pro anda.",
-    logStorageLocalProNotice = "Mod Ujian TulusCar Pro — disimpan secara tempatan pada peranti.",
-    logStorageLocalNotice = "Mod Tetamu / Percuma menyimpan rekod secara tempatan pada peranti.",
-    selectVehicle = "Pilih Kenderaan",
-    serviceCategory = "Kategori Servis",
-    serviceProviderType = "Jenis Penyedia Servis",
-    workshopStoreNameOptional = "Nama Bengkel / Kedai Rasmi (Pilihan)",
-    workshopStorePlaceholder = "cth. Bengkel Maju / Shopee Mall Rasmi",
-    serviceDate = "Tarikh Servis",
-    totalCostRm = "Jumlah Kos (RM)",
-    currentMileageKm = "Perbatuan Semasa (km)",
-    nextDueKm = "Servis Seterusnya (km)",
-    receiptPhotoLabel = "Foto Resit (Kamera / Galeri)",
-    takePhoto = "Ambil Foto",
-    gallery = "Galeri",
-    saving = "Menyimpan...",
-    trackPartsWarranty = "Jejak Waranti Alat Ganti",
-    warrantyHint = "Sesuai untuk bateri, tayar & penyerap hentak",
-    warrantyPreview = "Pratonton Waranti:",
-    monthsShort = "Bln",
-    expiredLabel = "Tamat Tempoh",
-    daysLeftValidUntil = { days, date -> "Baki $days hari — Sah hingga $date" },
-    notesPartNumbers = "Nota / Nombor Alat Ganti",
-    notesPlaceholder = "cth. 0W-20 FS + Penapis Minyak OEM 15601-P2A12",
-    saveToDigitalLogbook = "Simpan ke Buku Log Digital",
-    logEmptyGarageTitle = "Tambah Kereta di Garaj Saya Dahulu",
-    logEmptyGarageSubtitle = "Garaj anda masih kosong. Tambah kereta anda dahulu supaya servis, resit dan waranti dapat direkodkan.",
-    goToGarageAddCar = "Pergi ke Garaj & Tambah Kereta",
+    override val digitalMaintenanceVault = "PETI BESI PENYELENGGARAAN DIGITAL"
+    override val logServiceReceiptWarranty = "Rekod Servis, Resit & Waranti"
+    override val logStorageCloudNotice = "Disegerakkan ke simpanan awan TulusCar Pro anda."
+    override val logStorageLocalProNotice = "Mod Ujian TulusCar Pro — disimpan secara tempatan pada peranti."
+    override val logStorageLocalNotice = "Mod Tetamu / Percuma menyimpan rekod secara tempatan pada peranti."
+    override val selectVehicle = "Pilih Kenderaan"
+    override val serviceCategory = "Kategori Servis"
+    override val serviceProviderType = "Jenis Penyedia Servis"
+    override val workshopStoreNameOptional = "Nama Bengkel / Kedai Rasmi (Pilihan)"
+    override val workshopStorePlaceholder = "cth. Bengkel Maju / Shopee Mall Rasmi"
+    override val serviceDate = "Tarikh Servis"
+    override val totalCostRm = "Jumlah Kos (RM)"
+    override val currentMileageKm = "Perbatuan Semasa (km)"
+    override val nextDueKm = "Servis Seterusnya (km)"
+    override val receiptPhotoLabel = "Foto Resit (Kamera / Galeri)"
+    override val takePhoto = "Ambil Foto"
+    override val gallery = "Galeri"
+    override val saving = "Menyimpan..."
+    override val trackPartsWarranty = "Jejak Waranti Alat Ganti"
+    override val warrantyHint = "Sesuai untuk bateri, tayar & penyerap hentak"
+    override val warrantyPreview = "Pratonton Waranti:"
+    override val monthsShort = "Bln"
+    override val expiredLabel = "Tamat Tempoh"
+    override val daysLeftValidUntil: (Int, String) -> String = { days, date -> "Baki $days hari — Sah hingga $date" }
+    override val notesPartNumbers = "Nota / Nombor Alat Ganti"
+    override val notesPlaceholder = "cth. 0W-20 FS + Penapis Minyak OEM 15601-P2A12"
+    override val saveToDigitalLogbook = "Simpan ke Buku Log Digital"
+    override val logEmptyGarageTitle = "Tambah Kereta di Garaj Saya Dahulu"
+    override val logEmptyGarageSubtitle = "Garaj anda masih kosong. Tambah kereta anda dahulu supaya servis, resit dan waranti dapat direkodkan."
+    override val goToGarageAddCar = "Pergi ke Garaj & Tambah Kereta"
 
-    ownershipAnalytics = "ANALITIK PEMILIKAN",
-    expensesResaleValue = "Perbelanjaan & Nilai Jual Semula",
-    expensesEmptyTitle = "Tiada Kenderaan Ditambah Lagi",
-    expensesEmptySubtitle = "Tambah kereta anda di Garaj Saya dan rekod servis pertama untuk lihat analitik belanja RM & jana Dosier PDF.",
-    allGarageVehicles = "Semua Kenderaan Garaj",
-    thisMonth = "BULAN INI",
-    yearToDate = "TAHUN SEMASA",
-    costPerKm = "KOS / KM",
-    spendBreakdownByCategory = "Pecahan Belanja Mengikut Kategori",
-    totalLabel = "Jumlah",
-    recordsLabel = "REKOD",
-    tulusProResaleTool = "ALAT JUAL SEMULA TULUSCAR PRO",
-    boostResaleTitle = "Tingkatkan Nilai Kereta Terpakai dengan Bukti Servis Sah",
-    boostResaleSubtitle = "Eksport dosier rasmi A4 yang memaparkan rekod perbatuan sah, resit bengkel & waranti untuk pembeli di Mudah / Carro / Carsome.",
-    generateResaleCertificate = "Jana Sijil Servis Jual Semula Sah (PDF)",
-    resaleCertificateTitle = { plate -> "Sijil Jual Semula ($plate)" },
-    printSavePdf = "Cetak / Simpan PDF",
-    vehicleHealthServiceDossier = "DOSIER KESIHATAN & SERVIS KENDERAAN",
-    verifiedLogbook = "BUKU LOG DISAHKAN",
-    generatedLabel = "Dijana",
-    vehicleModelLabel = "MODEL KENDERAAN",
-    plateYearLabel = "PLAT / TAHUN",
-    verifiedOdometerLabel = "ODOMETER DISAHKAN",
-    loggedInvestmentLabel = "JUMLAH PELABURAN",
-    oemSpecBaseline = "Asas Spek OEM",
-    verifiedMileageProgression = "JADUAL PERBATUAN DISAHKAN",
-    currentLabel = "Semasa",
-    itemizedServiceLedger = "LEJAR SERVIS & PENYELENGGARAAN TERPERINCI",
-    attachedOfficialReceipts = "RESIT RASMI DILAMPIRKAN",
+    override val ownershipAnalytics = "ANALITIK PEMILIKAN"
+    override val expensesResaleValue = "Perbelanjaan & Nilai Jual Semula"
+    override val expensesEmptyTitle = "Tiada Kenderaan Ditambah Lagi"
+    override val expensesEmptySubtitle = "Tambah kereta anda di Garaj Saya dan rekod servis pertama untuk lihat analitik belanja RM & jana Dosier PDF."
+    override val allGarageVehicles = "Semua Kenderaan Garaj"
+    override val thisMonth = "BULAN INI"
+    override val yearToDate = "TAHUN SEMASA"
+    override val costPerKm = "KOS / KM"
+    override val spendBreakdownByCategory = "Pecahan Belanja Mengikut Kategori"
+    override val totalLabel = "Jumlah"
+    override val recordsLabel = "REKOD"
+    override val tulusProResaleTool = "ALAT JUAL SEMULA TULUSCAR PRO"
+    override val boostResaleTitle = "Tingkatkan Nilai Kereta Terpakai dengan Bukti Servis Sah"
+    override val boostResaleSubtitle = "Eksport dosier rasmi A4 yang memaparkan rekod perbatuan sah, resit bengkel & waranti untuk pembeli di Mudah / Carro / Carsome."
+    override val generateResaleCertificate = "Jana Sijil Servis Jual Semula Sah (PDF)"
+    override val resaleCertificateTitle: (String) -> String = { plate -> "Sijil Jual Semula ($plate)" }
+    override val printSavePdf = "Cetak / Simpan PDF"
+    override val vehicleHealthServiceDossier = "DOSIER KESIHATAN & SERVIS KENDERAAN"
+    override val verifiedLogbook = "BUKU LOG DISAHKAN"
+    override val generatedLabel = "Dijana"
+    override val vehicleModelLabel = "MODEL KENDERAAN"
+    override val plateYearLabel = "PLAT / TAHUN"
+    override val verifiedOdometerLabel = "ODOMETER DISAHKAN"
+    override val loggedInvestmentLabel = "JUMLAH PELABURAN"
+    override val oemSpecBaseline = "Asas Spek OEM"
+    override val verifiedMileageProgression = "JADUAL PERBATUAN DISAHKAN"
+    override val currentLabel = "Semasa"
+    override val itemizedServiceLedger = "LEJAR SERVIS & PENYELENGGARAAN TERPERINCI"
+    override val attachedOfficialReceipts = "RESIT RASMI DILAMPIRKAN"
 
-    accountAndStorageSection = "MOD UJIAN & STORAN",
-    guestUserLabel = "Mod Tetamu (Tanpa Log Masuk)",
-    guestProUserLabel = "Mod Tetamu Pro (Ujian)",
-    signedInWithGoogle = "Log masuk dengan Google",
-    guestModeDesc = "Tiada akaun diperlukan — uji Mod Tetamu (Percuma) & Pelan Pro secara tempatan. Log Masuk Google adalah pilihan untuk segerak awan.",
-    activeStorageMode = "Storan Aktif:",
-    storageCloudFirestore = "Cloud Firestore (Pro)",
-    storageLocalProDevice = "Storan Peranti (Ujian Pro)",
-    storageLocalDevice = "Storan Peranti (Tetamu Percuma)",
-    signOut = "Log Keluar (Kembali ke Tetamu)",
-    switchAccountOrLogin = "Log Masuk Google (Segerak Awan Pilihan)",
-    appearanceAndLanguage = "BAHASA & PENAMPILAN",
-    planControlTitle = "Tukar Mod: Tetamu Percuma vs. Pelan Pro",
-    planControlSubtitle = "Tiada log masuk diperlukan. Aktifkan Pro untuk buka 10 kenderaan, amaran waranti & Dosier PDF.",
-    activePlanStatus = "Status Pelan Aktif:",
-    proActiveBadge = "TulusCar Pro (Awan)",
-    proLocalActiveBadge = "TulusCar Pro (Ujian Tetamu)",
-    freeActiveBadge = "Tetamu Percuma (Peranti)",
-    monthly = "Bulanan",
-    yearly = "Tahunan",
-    save28 = "Jimat 28%",
-    freeTierTitle = "Mod Tetamu / Percuma",
-    currentBadge = "Semasa",
-    activeBadge = "Aktif",
-    perMonth = " / bulan",
-    perYear = " / tahun",
-    freeTierDesc = "Akses serta-merta tanpa log masuk untuk pemilik kereta tunggal Malaysia.",
-    freeTierFeatures = listOf(
+    override val accountAndStorageSection = "AKAUN & SIMPANAN AWAN"
+    override val guestUserLabel = "Mod Tetamu (Storan Peranti Sahaja)"
+    override val guestProUserLabel = "Mod Tetamu Pro (Ujian Peranti)"
+    override val signedInTulusAccount = "Akaun Awan TulusCar"
+    override val guestModeDesc = "Saranan: Untuk simpan & sandarkan data ke awan apabila bersambung internet, cipta akaun TulusCar anda sendiri (tidak perlu akaun Google)."
+    override val activeStorageMode = "Storan Aktif:"
+    override val storageCloudFirestore = "Simpanan Awan (Dalam Talian)"
+    override val storageCloudOfflineQueued = "Storan Peranti (Auto-Segerak Bila Online)"
+    override val storageLocalProDevice = "Storan Peranti (Ujian Pro)"
+    override val storageLocalDevice = "Storan Peranti (Mod Tetamu)"
+    override val signOut = "Log Keluar (Kembali ke Tetamu)"
+    override val switchAccountOrLogin = "Cipta Akaun / Log Masuk (Tanpa Google)"
+    override val appearanceAndLanguage = "BAHASA & PENAMPILAN"
+    override val planControlTitle = "Tukar Mod: Percuma vs. Pelan Pro"
+    override val planControlSubtitle = "Cipta akaun untuk sandaran awan, atau aktifkan Pro untuk 10 kenderaan & Dosier PDF."
+    override val proGuestDummyPaymentNotice = "Nota Mod Tetamu: Ini adalah pembayaran simulasi (dummy payment) — tiada pembayaran sebenar dikenakan untuk akses ke Mod Pro."
+    override val activePlanStatus = "Status Pelan Aktif:"
+    override val proActiveBadge = "TulusCar Pro (Awan)"
+    override val proLocalActiveBadge = "TulusCar Pro (Ujian Tetamu)"
+    override val freeActiveBadge = "Pelan Percuma"
+    override val monthly = "Bulanan"
+    override val yearly = "Tahunan"
+    override val save28 = "Jimat 28%"
+    override val freeTierTitle = "Pelan Percuma"
+    override val currentBadge = "Semasa"
+    override val activeBadge = "Aktif"
+    override val perMonth = " / bulan"
+    override val perYear = " / tahun"
+    override val freeTierDesc = "Guna luar talian sebagai Tetamu, atau cipta akaun TulusCar sendiri untuk simpan di awan bila online."
+    override val freeTierFeatures = listOf(
         "1 Kenderaan dalam Garaj",
-        "Tanpa Log Masuk (Mod Tetamu)",
-        "Storan Peranti Tempatan (Luar Talian)",
-        "Panduan Spek Kereta Malaysia Penuh"
-    ),
-    proTierTitle = "TulusCar Pro",
-    proTierYearlySub = "Bersamaan RM 4.99/bln — Jimat 28% berbanding bulanan.",
-    proTierMonthlySub = "Atau RM 59.90 / tahun (Jimat 28%).",
-    proTierFeatures = listOf(
+        "Akaun TulusCar Pilihan (Tanpa Akaun Google)",
+        "Auto-Simpan ke Awan Bila Ada Internet",
+        "Panduan Spek Kereta & Peringatan Cukai Jalan"
+    )
+    override val proTierTitle = "TulusCar Pro"
+    override val proTierYearlySub = "Bersamaan RM 4.99/bln — Jimat 28% berbanding bulanan."
+    override val proTierMonthlySub = "Atau RM 59.90 / tahun (Jimat 28%)."
+    override val proTierFeatures = listOf(
         "Sehingga 10 Kenderaan Keluarga",
-        "Uji Serta-Merta Tanpa Log Masuk (atau Segerak Awan Pilihan)",
-        "Amaran Tamat Tempoh Waranti Visual",
+        "Segerak Awan Bila Ada Internet (Dengan Akaun)",
+        "Amaran Tamat Tempoh Cukai Jalan, Insurans & Waranti",
         "Peti Resit Foto Tanpa Had",
         "Dosier PDF Nilai Jual Semula Satu Klik"
-    ),
-    switchBackToFree = "Tukar ke Tetamu Percuma",
-    activateProPlan = "Aktifkan Pelan Pro (Pembayaran Demo)",
-    vaultAndBackupTitle = "PETI DATA & SANDARAN",
-    localDeviceStorageUsed = "Storan Peranti Digunakan",
-    cloudSyncStatusLabel = "Enjin Storan",
-    cloudSyncReady = "Disegerakkan ke Cloud Firestore",
-    offlineReady = "Sedia Luar Talian Tempatan",
-    backupJson = "Sandaran JSON",
-    resetDemoData = "Kosongkan Garaj",
-    resetConfirmTitle = "Kosongkan Semua Data Garaj?",
-    resetConfirmBody = "Ini memadam semua kenderaan, rekod servis dan foto resit supaya klien seterusnya bermula dengan garaj kosong.",
-    resetDemoConfirm = "Kosongkan Semua",
+    )
+    override val switchBackToFree = "Tukar ke Pelan Percuma"
+    override val activateProPlan = "Aktifkan Pelan Pro (Dummy Payment)"
+    override val vaultAndBackupTitle = "PETI DATA & SANDARAN"
+    override val localDeviceStorageUsed = "Storan Peranti Digunakan"
+    override val cloudSyncStatusLabel = "Status Segerak Awan"
+    override val cloudSyncReady = "Disegerakkan ke Awan (Online)"
+    override val offlineReady = "Disimpan di Peranti (Sedia Luar Talian)"
+    override val backupJson = "Sandaran JSON"
+    override val resetDemoData = "Kosongkan Garaj"
+    override val resetConfirmTitle = "Kosongkan Semua Data Garaj?"
+    override val resetConfirmBody = "Ini memadam semua kenderaan, rekod servis dan foto resit supaya klien seterusnya bermula dengan garaj kosong."
+    override val resetDemoConfirm = "Kosongkan Semua"
 
-    unlockProTitle = "Buka Kunci TulusCar Pro",
-    viewProPlans = "Lihat Pelan Pro",
-    stayOnFree = "Kekal Percuma",
+    override val unlockProTitle = "Buka Kunci TulusCar Pro"
+    override val viewProPlans = "Lihat Pelan Pro"
+    override val stayOnFree = "Kekal Percuma"
 
-    checkoutTitle = "Pembayaran TulusCar Pro",
-    checkoutSandboxBadge = "DEMO / SIMULASI",
-    checkoutSandboxNotice = "Pembayaran simulasi (sandbox) Malaysia — tiada wang sebenar atau akaun bank akan dicaj.",
-    checkoutBillingAccount = "Mod Aktif",
-    checkoutSelectMethod = "Pilih Kaedah Pembayaran (Demo)",
-    checkoutMethodFpx = "Perbankan Dalam Talian FPX",
-    checkoutMethodFpxSub = "Maybank2u, CIMB Clicks, Public Bank, RHB",
-    checkoutMethodTng = "Touch 'n Go eWallet",
-    checkoutMethodTngSub = "Kelulusan pantas eWallet simulasi",
-    checkoutMethodDuitNow = "DuitNow QR",
-    checkoutMethodDuitNowSub = "Mana-mana aplikasi bank atau eWallet Malaysia",
-    checkoutMethodCard = "Visa / Mastercard (Kad Ujian)",
-    checkoutMethodCardSub = "Kad Debit / Kredit •••• 4242",
-    checkoutPayButton = { amount -> "Bayar $amount Sekarang (Demo)" },
-    checkoutProcessing = { method -> "Mensimulasikan kelulusan $method..." },
-    checkoutSuccessTitle = "Pembayaran Berjaya (Demo)!",
-    checkoutSuccessSub = "Pelan TulusCar Pro anda kini aktif dan disegerakkan ke Cloud Firestore.",
-    checkoutSuccessLocalSub = "TulusCar Pro kini aktif dalam Mod Ujian Tetamu (disimpan secara tempatan pada peranti ini).",
-    checkoutRefLabel = "Rujukan Sandbox",
-    checkoutAmountPaidLabel = "Jumlah",
-    checkoutMethodUsedLabel = "Kaedah",
-    checkoutStatusPaidDemo = "DIBAYAR (SANDBOX)",
-    checkoutDoneButton = "Selesai — Buka Garaj Pro"
-)
+    override val checkoutTitle = "Pembayaran TulusCar Pro"
+    override val checkoutSandboxBadge = "DEMO / SIMULASI"
+    override val checkoutSandboxNotice = "Pembayaran simulasi (sandbox) Malaysia — tiada wang sebenar atau akaun bank akan dicaj."
+    override val checkoutBillingAccount = "Mod Aktif"
+    override val checkoutSelectMethod = "Pilih Kaedah Pembayaran (Demo)"
+    override val checkoutMethodFpx = "Perbankan Dalam Talian FPX"
+    override val checkoutMethodFpxSub = "Maybank2u, CIMB Clicks, Public Bank, RHB"
+    override val checkoutMethodTng = "Touch 'n Go eWallet"
+    override val checkoutMethodTngSub = "Kelulusan pantas eWallet simulasi"
+    override val checkoutMethodDuitNow = "DuitNow QR"
+    override val checkoutMethodDuitNowSub = "Mana-mana aplikasi bank atau eWallet Malaysia"
+    override val checkoutMethodCard = "Visa / Mastercard (Kad Ujian)"
+    override val checkoutMethodCardSub = "Kad Debit / Kredit •••• 4242"
+    override val checkoutPayButton: (String) -> String = { amount -> "Bayar $amount Sekarang (Demo)" }
+    override val checkoutProcessing: (String) -> String = { method -> "Mensimulasikan kelulusan $method..." }
+    override val checkoutSuccessTitle = "Pembayaran Berjaya (Demo)!"
+    override val checkoutSuccessSub = "Pelan TulusCar Pro anda kini aktif dan disegerakkan ke simpanan awan anda."
+    override val checkoutSuccessLocalSub = "TulusCar Pro kini aktif dalam Mod Ujian Tetamu (disimpan secara tempatan pada peranti ini)."
+    override val checkoutRefLabel = "Rujukan Sandbox"
+    override val checkoutAmountPaidLabel = "Jumlah"
+    override val checkoutMethodUsedLabel = "Kaedah"
+    override val checkoutStatusPaidDemo = "DIBAYAR (SANDBOX)"
+    override val checkoutDoneButton = "Selesai — Buka Garaj Pro"
+}
 
 fun stringsFor(language: AppLanguage): TulusStrings = when (language) {
     AppLanguage.EN -> EnStrings
     AppLanguage.MS -> MsStrings
 }
 
-val LocalAppStrings = staticCompositionLocalOf { EnStrings }
+val LocalAppStrings = staticCompositionLocalOf<TulusStrings> { EnStrings }

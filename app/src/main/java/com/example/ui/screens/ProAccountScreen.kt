@@ -28,8 +28,10 @@ import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Login
 import androidx.compose.material.icons.filled.PersonOutline
@@ -37,6 +39,7 @@ import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -91,12 +94,15 @@ fun ProAccountScreen(
     isPro: Boolean,
     currentUser: FirebaseUser?,
     storageMode: StorageMode,
+    isOnline: Boolean,
+    hasPendingCloudSync: Boolean,
     language: AppLanguage,
     themeMode: ThemeMode,
     isSigningIn: Boolean,
     storageUsedKb: Double,
     onTogglePro: (Boolean) -> Unit,
-    onSignInWithGoogle: () -> Unit,
+    onOpenAuthDialog: (createMode: Boolean) -> Unit,
+    onSyncNow: () -> Unit,
     onSignOut: () -> Unit,
     onSelectLanguage: (AppLanguage) -> Unit,
     onSelectThemeMode: (ThemeMode) -> Unit,
@@ -188,7 +194,7 @@ fun ProAccountScreen(
                             )
                             Text(
                                 text = if (currentUser != null) {
-                                    currentUser.email ?: strings.signedInWithGoogle
+                                    currentUser.email ?: strings.signedInTulusAccount
                                 } else {
                                     strings.guestModeDesc
                                 },
@@ -199,11 +205,12 @@ fun ProAccountScreen(
                     }
 
                     // Active Storage Row
+                    val isCloudAccent = storageMode == StorageMode.CLOUD_SYNCED || storageMode == StorageMode.LOCAL_PRO_TESTING
                     Surface(
-                        color = if (storageMode == StorageMode.CLOUD_PRO || storageMode == StorageMode.LOCAL_PRO_TESTING) {
-                            VerifiedTeal.copy(alpha = 0.12f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant
+                        color = when (storageMode) {
+                            StorageMode.CLOUD_SYNCED, StorageMode.LOCAL_PRO_TESTING -> VerifiedTeal.copy(alpha = 0.12f)
+                            StorageMode.CLOUD_OFFLINE -> WarmAmber.copy(alpha = 0.14f)
+                            StorageMode.LOCAL_GUEST -> MaterialTheme.colorScheme.surfaceVariant
                         },
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -218,9 +225,17 @@ fun ProAccountScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Icon(
-                                    imageVector = if (storageMode == StorageMode.CLOUD_PRO) Icons.Default.CloudDone else Icons.Default.PhoneAndroid,
+                                    imageVector = when (storageMode) {
+                                        StorageMode.CLOUD_SYNCED -> Icons.Default.CloudDone
+                                        StorageMode.CLOUD_OFFLINE -> Icons.Default.CloudOff
+                                        else -> Icons.Default.PhoneAndroid
+                                    },
                                     contentDescription = null,
-                                    tint = if (storageMode == StorageMode.CLOUD_PRO || storageMode == StorageMode.LOCAL_PRO_TESTING) VerifiedTeal else MaterialTheme.colorScheme.primary,
+                                    tint = when (storageMode) {
+                                        StorageMode.CLOUD_SYNCED, StorageMode.LOCAL_PRO_TESTING -> VerifiedTeal
+                                        StorageMode.CLOUD_OFFLINE -> WarmAmber
+                                        StorageMode.LOCAL_GUEST -> MaterialTheme.colorScheme.primary
+                                    },
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Text(
@@ -231,61 +246,169 @@ fun ProAccountScreen(
                             }
                             Text(
                                 text = when (storageMode) {
-                                    StorageMode.CLOUD_PRO -> strings.storageCloudFirestore
+                                    StorageMode.CLOUD_SYNCED -> strings.storageCloudFirestore
+                                    StorageMode.CLOUD_OFFLINE -> strings.storageCloudOfflineQueued
                                     StorageMode.LOCAL_PRO_TESTING -> strings.storageLocalProDevice
-                                    StorageMode.LOCAL_FREE_ACCOUNT, StorageMode.LOCAL_GUEST -> strings.storageLocalDevice
+                                    StorageMode.LOCAL_GUEST -> strings.storageLocalDevice
                                 },
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = if (storageMode == StorageMode.CLOUD_PRO || storageMode == StorageMode.LOCAL_PRO_TESTING) VerifiedTeal else MaterialTheme.colorScheme.primary
+                                color = when {
+                                    isCloudAccent -> VerifiedTeal
+                                    storageMode == StorageMode.CLOUD_OFFLINE -> WarmAmber
+                                    else -> MaterialTheme.colorScheme.primary
+                                }
                             )
                         }
                     }
 
                     if (currentUser == null) {
-                        OutlinedButton(
-                            onClick = onSignInWithGoogle,
-                            enabled = !isSigningIn,
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .defaultMinSize(minHeight = 48.dp)
-                                .testTag("account_google_signin_button")
+                        // Cloud Recommendation Banner ("Saranan") when using Guest mode
+                        Surface(
+                            color = VerifiedTeal.copy(alpha = 0.08f),
+                            border = BorderStroke(1.dp, VerifiedTeal.copy(alpha = 0.35f)),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            if (isSigningIn) {
-                                CircularProgressIndicator(color = VerifiedTeal, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(strings.signingIn, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                            } else {
-                                Icon(Icons.Default.Login, contentDescription = strings.switchAccountOrLogin, tint = VerifiedTeal, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(strings.switchAccountOrLogin, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = strings.cloudRecommendationTitle,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = VerifiedTeal
+                                )
+                                Text(
+                                    text = strings.cloudRecommendationBody,
+                                    fontSize = 11.sp,
+                                    lineHeight = 16.sp,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = { onOpenAuthDialog(true) },
+                                enabled = !isSigningIn,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = VerifiedTeal,
+                                    contentColor = Color.White
+                                ),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .weight(1.1f)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("account_create_button")
+                            ) {
+                                if (isSigningIn) {
+                                    CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(strings.signingIn, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                } else {
+                                    Icon(Icons.Default.Login, contentDescription = strings.createAccountLabel, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(strings.createAccountLabel, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+
+                            OutlinedButton(
+                                onClick = { onOpenAuthDialog(false) },
+                                enabled = !isSigningIn,
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                modifier = Modifier
+                                    .weight(0.9f)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("account_signin_button")
+                            ) {
+                                Text(
+                                    text = strings.signInAccountLabel,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     } else {
-                        OutlinedButton(
-                            onClick = onSignOut,
+                        // Signed in: show internet sync state + Sync Now & Sign Out buttons
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant,
                             shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .defaultMinSize(minHeight = 48.dp)
-                                .testTag("sign_out_button")
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Logout,
-                                contentDescription = strings.signOut,
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = strings.signOut,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = if (isOnline && !hasPendingCloudSync) {
+                                        strings.internetOnlineCloudSynced
+                                    } else {
+                                        strings.internetOfflineSavedLocally
+                                    },
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isOnline && !hasPendingCloudSync) VerifiedTeal else WarmAmber,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = onSyncNow,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = VerifiedTeal,
+                                    contentColor = Color.White
+                                ),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("sync_now_button")
+                            ) {
+                                Icon(Icons.Default.Sync, contentDescription = strings.syncNowLabel, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(strings.syncNowLabel, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+
+                            OutlinedButton(
+                                onClick = onSignOut,
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("sign_out_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.Logout,
+                                    contentDescription = strings.signOut,
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = strings.signOut,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }
@@ -453,9 +576,10 @@ fun ProAccountScreen(
                                     )
                                     Text(
                                         text = when (storageMode) {
-                                            StorageMode.CLOUD_PRO -> "CLOUD PRO SYNC"
+                                            StorageMode.CLOUD_SYNCED -> "CLOUD SYNC"
+                                            StorageMode.CLOUD_OFFLINE -> "CLOUD ACCOUNT (OFFLINE)"
                                             StorageMode.LOCAL_PRO_TESTING -> "PRO TESTING MODE"
-                                            else -> "GUEST & PRO TESTING"
+                                            StorageMode.LOCAL_GUEST -> "GUEST MODE"
                                         },
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.ExtraBold,
@@ -509,7 +633,7 @@ fun ProAccountScreen(
                             ) {
                                 Text(
                                     text = when {
-                                        storageMode == StorageMode.CLOUD_PRO -> strings.proActiveBadge
+                                        isPro && currentUser != null -> strings.proActiveBadge
                                         isPro -> strings.proLocalActiveBadge
                                         else -> strings.freeActiveBadge
                                     },
@@ -518,6 +642,39 @@ fun ProAccountScreen(
                                     color = Color.White,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                 )
+                            }
+                        }
+
+                        if (currentUser == null) {
+                            Surface(
+                                color = WarmAmber.copy(alpha = 0.16f),
+                                border = BorderStroke(1.dp, WarmAmber.copy(alpha = 0.55f)),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("guest_dummy_payment_notice")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.Top,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Info,
+                                        contentDescription = null,
+                                        tint = Color(0xFFFDE68A),
+                                        modifier = Modifier
+                                            .padding(top = 1.dp)
+                                            .size(16.dp)
+                                    )
+                                    Text(
+                                        text = strings.proGuestDummyPaymentNotice,
+                                        fontSize = 11.sp,
+                                        lineHeight = 15.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color.White
+                                    )
+                                }
                             }
                         }
                     }
@@ -605,6 +762,7 @@ fun ProAccountScreen(
                         FreeTierCard(isPro = isPro, modifier = Modifier.weight(1f))
                         ProTierCard(
                             isPro = isPro,
+                            isGuestMode = currentUser == null,
                             billingCycle = billingCycle,
                             onTogglePro = onTogglePro,
                             modifier = Modifier.weight(1f)
@@ -615,6 +773,7 @@ fun ProAccountScreen(
                         FreeTierCard(isPro = isPro, modifier = Modifier.fillMaxWidth())
                         ProTierCard(
                             isPro = isPro,
+                            isGuestMode = currentUser == null,
                             billingCycle = billingCycle,
                             onTogglePro = onTogglePro,
                             modifier = Modifier.fillMaxWidth()
@@ -672,7 +831,7 @@ fun ProAccountScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(
-                                imageVector = if (storageMode == StorageMode.CLOUD_PRO) Icons.Default.CloudDone else Icons.Default.PhoneAndroid,
+                                imageVector = if (storageMode == StorageMode.CLOUD_SYNCED) Icons.Default.CloudDone else Icons.Default.PhoneAndroid,
                                 contentDescription = null,
                                 tint = VerifiedTeal,
                                 modifier = Modifier.size(18.dp)
@@ -685,7 +844,11 @@ fun ProAccountScreen(
                         ) {
                             Icon(Icons.Default.Shield, contentDescription = null, tint = VerifiedTeal, modifier = Modifier.size(14.dp))
                             Text(
-                                text = if (storageMode == StorageMode.CLOUD_PRO) strings.cloudSyncReady else strings.offlineReady,
+                                text = when (storageMode) {
+                                    StorageMode.CLOUD_SYNCED -> strings.cloudSyncReady
+                                    StorageMode.CLOUD_OFFLINE -> strings.internetOfflineSavedLocally
+                                    else -> strings.offlineReady
+                                },
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = VerifiedTeal
@@ -824,6 +987,7 @@ private fun FreeTierCard(isPro: Boolean, modifier: Modifier = Modifier) {
 @Composable
 private fun ProTierCard(
     isPro: Boolean,
+    isGuestMode: Boolean,
     billingCycle: String,
     onTogglePro: (Boolean) -> Unit,
     modifier: Modifier = Modifier
@@ -891,6 +1055,36 @@ private fun ProTierCard(
                 ) {
                     Icon(Icons.Default.Check, contentDescription = null, tint = VerifiedTeal, modifier = Modifier.size(15.dp))
                     Text(feat, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                }
+            }
+
+            if (isGuestMode) {
+                Surface(
+                    color = WarmAmber.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, WarmAmber.copy(alpha = 0.4f)),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Info,
+                            contentDescription = null,
+                            tint = WarmAmber,
+                            modifier = Modifier
+                                .padding(top = 1.dp)
+                                .size(14.dp)
+                        )
+                        Text(
+                            text = strings.proGuestDummyPaymentNotice,
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                 }
             }
 

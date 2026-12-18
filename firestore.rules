@@ -20,6 +20,10 @@ service cloud.firestore {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function isValidUsernameId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 30 && id.matches('^[a-z0-9]([a-z0-9._\\-]*[a-z0-9])?$');
+    }
+
     function incoming() {
       return request.resource.data;
     }
@@ -49,6 +53,8 @@ service cloud.firestore {
              data.nextOilDueDate is string && data.nextOilDueDate.size() >= 8 && data.nextOilDueDate.size() <= 20 &&
              data.aircondLastKm is int && data.aircondLastKm >= 0 && data.aircondLastKm <= 2000000 &&
              data.aircondIntervalKm is int && data.aircondIntervalKm >= 1000 && data.aircondIntervalKm <= 100000 &&
+             (!('roadTaxExpiryIso' in data) || (data.roadTaxExpiryIso is string && data.roadTaxExpiryIso.size() <= 20)) &&
+             (!('insuranceExpiryIso' in data) || (data.insuranceExpiryIso is string && data.insuranceExpiryIso.size() <= 20)) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -70,7 +76,30 @@ service cloud.firestore {
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
 
+    function isValidUsernameLookup(data, usernameKey) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.username is string && data.username == usernameKey &&
+             data.username.size() >= 3 && data.username.size() <= 30 &&
+             data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
     // 4. Collection & subcollection rules
+    match /usernames/{usernameKey} {
+      allow get: if isValidUsernameId(usernameKey);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidUsernameId(usernameKey) &&
+                       incoming().keys().hasAll(['userId', 'username', 'email', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'username', 'email', 'createdAt']) &&
+                       isValidUsernameLookup(incoming(), usernameKey) &&
+                       !exists(/databases/$(database)/documents/usernames/$(usernameKey));
+
+      allow update: if false;
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid && isValidUsernameId(usernameKey);
+    }
+
     match /users/{userId} {
       allow get: if isOwner(userId) && isValidId(userId);
       allow list: if false;
@@ -104,7 +133,7 @@ service cloud.firestore {
                          incoming().keys().hasOnly([
                            'userId', 'specId', 'model', 'year', 'plate', 'odometer',
                            'nextOilDueKm', 'nextOilDueDate', 'aircondLastKm', 'aircondIntervalKm',
-                           'createdAt', 'updatedAt'
+                           'roadTaxExpiryIso', 'insuranceExpiryIso', 'createdAt', 'updatedAt'
                          ]) &&
                          isValidVehicle(incoming(), userId);
 
@@ -113,12 +142,10 @@ service cloud.firestore {
                          isValidVehicle(incoming(), userId) &&
                          incoming().userId == existing().userId &&
                          incoming().createdAt == existing().createdAt &&
-                         (
-                           incoming().diff(existing()).affectedKeys().hasOnly(['odometer', 'updatedAt']) ||
-                           incoming().diff(existing()).affectedKeys().hasOnly([
-                             'odometer', 'nextOilDueKm', 'nextOilDueDate', 'aircondLastKm', 'updatedAt'
-                           ])
-                         );
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'odometer', 'nextOilDueKm', 'nextOilDueDate', 'aircondLastKm',
+                           'roadTaxExpiryIso', 'insuranceExpiryIso', 'updatedAt'
+                         ]);
 
         allow delete: if isOwner(userId) && isValidId(vehicleId);
       }

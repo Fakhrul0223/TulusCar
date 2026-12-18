@@ -104,6 +104,49 @@ object Formatters {
         )
     }
 
+    fun getExpiryDateStatus(expiryIso: String?): WarrantyStatus? {
+        if (expiryIso.isNullOrBlank()) return null
+        val expiryDate = parseIsoDate(expiryIso.trim()) ?: return null
+
+        val expiryCal = Calendar.getInstance().apply {
+            time = expiryDate
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val todayCal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+
+        val msPerDay = 86_400_000.0
+        val daysRemaining = ceil((expiryCal.timeInMillis - todayCal.timeInMillis) / msPerDay).toInt()
+        val totalDays = 365
+        val percent = max(0, min(100, ((daysRemaining.toDouble() / totalDays.toDouble()) * 100.0).roundToInt()))
+
+        return WarrantyStatus(
+            expiryIso = toIsoDate(expiryCal.time),
+            expiryFormatted = formatDateMY(expiryCal.time),
+            daysRemaining = daysRemaining,
+            totalDays = totalDays,
+            percentRemaining = percent,
+            isExpired = daysRemaining < 0,
+            isExpiringSoon = daysRemaining in 0..30
+        )
+    }
+
+    fun addMonthsToIso(dateIso: String, months: Int): String {
+        val base = parseIsoDate(dateIso) ?: Date()
+        val cal = Calendar.getInstance().apply {
+            time = base
+            add(Calendar.MONTH, months)
+        }
+        return toIsoDate(cal.time)
+    }
+
     fun compressAndSaveReceipt(context: Context, sourceUri: Uri): String? {
         return try {
             val receiptsDir = File(context.filesDir, "receipts").apply { mkdirs() }

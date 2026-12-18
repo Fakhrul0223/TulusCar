@@ -126,16 +126,23 @@ object MalaysiaCarSpecs {
         return list.firstOrNull { it.id == "myvi-g3" } ?: list.first()
     }
 
+    fun sanitizeSearchQuery(raw: String): String {
+        val cleaned = raw
+            .replace("•", " ")
+            .replace(Regex("""[()\[\]{}/~,]"""), " ")
+            .replace(Regex("""\s+"""), " ")
+            .trim()
+        return cleaned.take(64).ifBlank { "Perodua OEM Parts" }
+    }
+
     fun buildEcommerceLinks(query: String): EcommerceLinks {
-        val encoded = try {
-            Uri.encode(query)
-        } catch (_: Throwable) {
-            URLEncoder.encode(query, StandardCharsets.UTF_8.name()).replace("+", "%20")
-        }
+        val cleanQuery = sanitizeSearchQuery(query)
+        val encoded = URLEncoder.encode(cleanQuery, StandardCharsets.UTF_8.name())
+            .replace("+", "%20")
         return EcommerceLinks(
-            shopeeUrl = "https://shopee.com.my/search?keyword=$encoded&mall=true",
-            lazadaUrl = "https://www.lazada.com.my/catalog/?q=$encoded&service=LazMall",
-            tiktokUrl = "https://www.tiktok.com/search?q=$encoded%20official%20store"
+            shopeeUrl = "https://shopee.com.my/search?keyword=$encoded",
+            lazadaUrl = "https://www.lazada.com.my/catalog/?q=$encoded",
+            tiktokUrl = "https://www.tiktok.com/search?q=$encoded"
         )
     }
 
@@ -191,6 +198,13 @@ object MalaysiaCarSpecs {
             usedIds = usedIds
         )
 
+        val cleanModelKeyword = baseModelTitle
+            .substringBefore("•")
+            .substringBefore("(")
+            .replace("/", " ")
+            .replace(Regex("""\s+"""), " ")
+            .trim()
+
         val engineOilObj = obj["engine_oil"] as? Map<*, *>
         val viscosity = engineOilObj?.str("viscosity") ?: "5W-30"
         val grade = engineOilObj?.str("grade") ?: "API SN / SP"
@@ -218,7 +232,7 @@ object MalaysiaCarSpecs {
                     note = "Interval: $serviceIntervalText",
                     onlineMinRm = 0,
                     onlineMaxRm = 0,
-                    searchQuery = "$brand $baseModelTitle EV maintenance",
+                    searchQuery = "$brand $cleanModelKeyword EV maintenance",
                     shoppable = false
                 )
             )
@@ -243,7 +257,7 @@ object MalaysiaCarSpecs {
                     note = oilNote,
                     onlineMinRm = oilMin,
                     onlineMaxRm = oilMax,
-                    searchQuery = "$brand Genuine Engine Oil $primaryViscosity"
+                    searchQuery = "$brand Engine Oil $primaryViscosity"
                 )
             )
         }
@@ -261,7 +275,7 @@ object MalaysiaCarSpecs {
                         note = "Engine: $engineCode. Verify seal & thread before install.",
                         onlineMinRm = min,
                         onlineMaxRm = max,
-                        searchQuery = "$brand Oil Filter ${extractPrimaryPartCode(oilFilter)} Original"
+                        searchQuery = "$brand Oil Filter ${extractPrimaryPartCode(oilFilter)}"
                     )
                 )
             }
@@ -280,7 +294,7 @@ object MalaysiaCarSpecs {
                         note = "Verify terminal polarity & EFB/AGM spec if equipped with start-stop.",
                         onlineMinRm = min,
                         onlineMaxRm = max,
-                        searchQuery = "$brand $baseModelTitle Car Battery ${extractPrimaryPartCode(battery)}"
+                        searchQuery = "$brand $cleanModelKeyword Battery ${extractPrimaryPartCode(battery)}"
                     )
                 )
             }
@@ -448,7 +462,7 @@ object MalaysiaCarSpecs {
                     note = wiperNote,
                     onlineMinRm = min,
                     onlineMaxRm = max,
-                    searchQuery = "Bosch Wiper $brand $baseModelTitle"
+                    searchQuery = "Bosch Wiper $brand $cleanModelKeyword"
                 )
             )
         }
@@ -488,7 +502,7 @@ object MalaysiaCarSpecs {
                         note = "Bleed/flush every 2 years or 40,000 km.",
                         onlineMinRm = min,
                         onlineMaxRm = max,
-                        searchQuery = "$brand Brake Fluid $brakeFluid Original"
+                        searchQuery = "$brand Brake Fluid ${extractPrimaryPartCode(brakeFluid)}"
                     )
                 )
             }
@@ -508,7 +522,7 @@ object MalaysiaCarSpecs {
                         note = if (isBelt) "Replace belt kit + water pump/tensioner strictly on schedule." else "Timing chain lasts engine life with timely oil changes.",
                         onlineMinRm = if (isBelt) min else 0,
                         onlineMaxRm = if (isBelt) max else 0,
-                        searchQuery = "$brand $baseModelTitle Timing Belt Kit Original",
+                        searchQuery = "$brand $cleanModelKeyword Timing Belt Kit",
                         shoppable = isBelt
                     )
                 )

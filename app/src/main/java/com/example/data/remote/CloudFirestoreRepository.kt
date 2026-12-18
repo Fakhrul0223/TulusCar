@@ -30,7 +30,7 @@ class CloudFirestoreRepository(private val context: Context) {
     private val auth: FirebaseAuth by lazy { Firebase.auth }
 
     private fun requireUserId(): String =
-        auth.currentUser?.uid ?: throw IllegalStateException("Google Sign-In required for Pro cloud storage")
+        auth.currentUser?.uid ?: throw IllegalStateException("TulusCar account sign-in required for cloud sync")
 
     fun observeVehicles(uid: String): Flow<List<VehicleEntity>> {
         val path = "users/$uid/vehicles"
@@ -50,7 +50,6 @@ class CloudFirestoreRepository(private val context: Context) {
             .catch { error ->
                 if (error is CancellationException) throw error
                 handleFirestoreError(error, OperationType.LIST, path)
-                emit(emptyList())
             }
     }
 
@@ -72,12 +71,30 @@ class CloudFirestoreRepository(private val context: Context) {
             .catch { error ->
                 if (error is CancellationException) throw error
                 handleFirestoreError(error, OperationType.LIST, path)
-                emit(emptyList())
             }
     }
 
-    suspend fun ensureUserProfile(user: FirebaseUser, planTier: String): Result<Unit> {
+    fun observeUserPlanTier(uid: String): Flow<String?> {
+        val path = "users/$uid"
+        return db.collection("users")
+            .document(uid)
+            .snapshots(MetadataChanges.EXCLUDE)
+            .map { snapshot ->
+                snapshot.toObject(
+                    CloudUserProfile::class.java,
+                    DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                )?.planTier
+            }
+            .catch { error ->
+                if (error is CancellationException) throw error
+                handleFirestoreError(error, OperationType.GET, path)
+                emit(null)
+            }
+    }
+
+    suspend fun ensureUserProfile(user: FirebaseUser, localIsPro: Boolean): Result<String> {
         val path = "users/${user.uid}"
+        val localTier = if (localIsPro) "pro" else "free"
         return try {
             val docRef = db.collection("users").document(user.uid)
             val snap = docRef.get().await()
@@ -89,19 +106,22 @@ class CloudFirestoreRepository(private val context: Context) {
                     userId = user.uid,
                     displayName = cleanName,
                     email = user.email,
-                    planTier = planTier
+                    planTier = localTier
                 )
                 docRef.set(profile.toCreateMap()).await()
+                Result.success(localTier)
             } else {
+                val cloudTier = snap.getString("planTier")?.takeIf { it in listOf("free", "pro") } ?: "free"
+                val effectiveTier = if (localIsPro || cloudTier == "pro") "pro" else "free"
                 val updates = mutableMapOf<String, Any>(
                     "displayName" to cleanName,
-                    "planTier" to planTier,
+                    "planTier" to effectiveTier,
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
                 user.email?.let { updates["email"] = it.take(160) }
                 docRef.update(updates).await()
+                Result.success(effectiveTier)
             }
-            Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -126,7 +146,7 @@ class CloudFirestoreRepository(private val context: Context) {
             } else {
                 val user = auth.currentUser
                 if (user != null) {
-                    ensureUserProfile(user, planTier).getOrThrow()
+                    ensureUserProfile(user, planTier == "pro").getOrThrow()
                 }
             }
             Result.success(Unit)
@@ -157,6 +177,32 @@ class CloudFirestoreRepository(private val context: Context) {
         }
     }
 
+    suspend fun deleteVehicle(vehicleId: String): Result<Unit> {
+        val uid = requireUserId()
+        val path = "users/$uid/vehicles/$vehicleId"
+        return try {
+            val userRef = db.collection("users").document(uid)
+            val logsSnap = userRef.collection("service_logs")
+                .whereEqualTo("vehicleId", vehicleId)
+                .get()
+                .await()
+
+            logsSnap.documents.chunked(450).forEach { chunk ->
+                val batch = db.batch()
+                chunk.forEach { batch.delete(it.reference) }
+                batch.commit().await()
+            }
+
+            userRef.collection("vehicles").document(vehicleId).delete().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(e)
+        }
+    }
+
     suspend fun updateOdometer(vehicleId: String, newOdometer: Int): Result<Unit> {
         val uid = requireUserId()
         val path = "users/$uid/vehicles/$vehicleId"
@@ -181,6 +227,35 @@ class CloudFirestoreRepository(private val context: Context) {
         }
     }
 
+    suspend fun updateComplianceDates(
+        vehicleId: String,
+        roadTaxExpiryIso: String,
+        insuranceExpiryIso: String
+    ): Result<Unit> {
+        val uid = requireUserId()
+        val path = "users/$uid/vehicles/$vehicleId"
+        return try {
+            db.collection("users")
+                .document(uid)
+                .collection("vehicles")
+                .document(vehicleId)
+                .update(
+                    mapOf(
+                        "roadTaxExpiryIso" to roadTaxExpiryIso.take(20),
+                        "insuranceExpiryIso" to insuranceExpiryIso.take(20),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+                .await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
     suspend fun addServiceLog(
         log: ServiceLogEntity,
         updatedVehicle: VehicleEntity?
@@ -189,6 +264,15 @@ class CloudFirestoreRepository(private val context: Context) {
         val path = "users/$uid/service_logs/${log.id}"
         return try {
             val userRef = db.collection("users").document(uid)
+            // Ensure parent vehicle exists in Firestore before committing service log (`exists()` rule)
+            if (updatedVehicle != null) {
+                val vehRef = userRef.collection("vehicles").document(updatedVehicle.id)
+                val vehSnap = vehRef.get().await()
+                if (!vehSnap.exists()) {
+                    vehRef.set(CloudVehicle.fromEntity(uid, updatedVehicle)).await()
+                }
+            }
+
             val batch = db.batch()
             val logRef = userRef.collection("service_logs").document(log.id)
             batch.set(logRef, CloudServiceLog.fromEntity(uid, log))
@@ -202,6 +286,8 @@ class CloudFirestoreRepository(private val context: Context) {
                         "nextOilDueKm" to updatedVehicle.nextOilDueKm.coerceIn(0, 2500000),
                         "nextOilDueDate" to updatedVehicle.nextOilDueDate.take(20),
                         "aircondLastKm" to updatedVehicle.aircondLastKm.coerceIn(0, 2000000),
+                        "roadTaxExpiryIso" to updatedVehicle.roadTaxExpiryIso.take(20),
+                        "insuranceExpiryIso" to updatedVehicle.insuranceExpiryIso.take(20),
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
                 )
@@ -216,11 +302,40 @@ class CloudFirestoreRepository(private val context: Context) {
         }
     }
 
+    suspend fun fetchCloudSnapshot(uid: String): Result<Pair<List<VehicleEntity>, List<ServiceLogEntity>>> {
+        val path = "users/$uid"
+        return try {
+            val userRef = db.collection("users").document(uid)
+            val vehicles = userRef.collection("vehicles")
+                .orderBy("createdAt", Query.Direction.ASCENDING)
+                .get()
+                .await()
+                .documents
+                .mapNotNull {
+                    it.toObject(CloudVehicle::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)?.toEntity()
+                }
+            val logs = userRef.collection("service_logs")
+                .orderBy("dateIso", Query.Direction.DESCENDING)
+                .get()
+                .await()
+                .documents
+                .mapNotNull {
+                    it.toObject(CloudServiceLog::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)?.toEntity()
+                }
+            Result.success(vehicles to logs)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.LIST, path)
+            Result.failure(e)
+        }
+    }
+
     /**
-     * When upgrading to Pro, migrates local Room records into Cloud Firestore if the user's cloud
-     * garage is empty. Vehicles are committed BEFORE service_logs to satisfy Firestore `exists()` rule.
+     * Merges offline/local Room vehicles and logs into Cloud Firestore whenever user is signed in
+     * and internet is available. Vehicles are committed BEFORE service_logs to satisfy `exists()` rule.
      */
-    suspend fun migrateLocalToCloudIfEmpty(
+    suspend fun syncLocalGarageToCloud(
         localVehicles: List<VehicleEntity>,
         localLogs: List<ServiceLogEntity>
     ): Result<Int> {
@@ -228,30 +343,50 @@ class CloudFirestoreRepository(private val context: Context) {
         val path = "users/$uid/vehicles"
         return try {
             val userRef = db.collection("users").document(uid)
-            val existingVehicles = userRef.collection("vehicles").limit(1).get().await()
-            if (!existingVehicles.isEmpty || localVehicles.isEmpty()) {
-                return Result.success(0)
+            val existingVehicleDocs = userRef.collection("vehicles").get().await()
+            val existingVehicleIds = existingVehicleDocs.documents.map { it.id }.toSet()
+            val existingLogDocs = userRef.collection("service_logs").get().await()
+            val existingLogIds = existingLogDocs.documents.map { it.id }.toSet()
+
+            var uploadedVehicles = 0
+            if (localVehicles.isNotEmpty()) {
+                val vehBatch = db.batch()
+                localVehicles.forEach { v ->
+                    val docRef = userRef.collection("vehicles").document(v.id)
+                    if (v.id !in existingVehicleIds) {
+                        vehBatch.set(docRef, CloudVehicle.fromEntity(uid, v))
+                        uploadedVehicles++
+                    } else {
+                        vehBatch.update(
+                            docRef,
+                            mapOf(
+                                "odometer" to v.odometer.coerceIn(0, 2000000),
+                                "nextOilDueKm" to v.nextOilDueKm.coerceIn(0, 2500000),
+                                "nextOilDueDate" to v.nextOilDueDate.take(20),
+                                "aircondLastKm" to v.aircondLastKm.coerceIn(0, 2000000),
+                                "roadTaxExpiryIso" to v.roadTaxExpiryIso.take(20),
+                                "insuranceExpiryIso" to v.insuranceExpiryIso.take(20),
+                                "updatedAt" to FieldValue.serverTimestamp()
+                            )
+                        )
+                    }
+                }
+                vehBatch.commit().await()
             }
 
-            // 1. Commit vehicles first so exists() rule passes on service_logs
-            val vehBatch = db.batch()
-            val migratedIds = mutableSetOf<String>()
-            localVehicles.forEach { v ->
-                migratedIds.add(v.id)
-                vehBatch.set(userRef.collection("vehicles").document(v.id), CloudVehicle.fromEntity(uid, v))
-            }
-            vehBatch.commit().await()
-
-            // 2. Commit service logs referencing those vehicles
-            val validLogs = localLogs.filter { it.vehicleId in migratedIds }
-            if (validLogs.isNotEmpty()) {
+            val allValidVehicleIds = existingVehicleIds + localVehicles.map { it.id }
+            val logsToUpload = localLogs.filter { it.vehicleId in allValidVehicleIds && it.id !in existingLogIds }
+            if (logsToUpload.isNotEmpty()) {
                 val logBatch = db.batch()
-                validLogs.forEach { l ->
-                    logBatch.set(userRef.collection("service_logs").document(l.id), CloudServiceLog.fromEntity(uid, l))
+                logsToUpload.forEach { l ->
+                    logBatch.set(
+                        userRef.collection("service_logs").document(l.id),
+                        CloudServiceLog.fromEntity(uid, l)
+                    )
                 }
                 logBatch.commit().await()
             }
-            Result.success(localVehicles.size)
+            Result.success(uploadedVehicles + logsToUpload.size)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -327,6 +462,8 @@ class CloudFirestoreRepository(private val context: Context) {
                     put("odometer", v.odometer)
                     put("nextOilDueKm", v.nextOilDueKm)
                     put("nextOilDueDate", v.nextOilDueDate)
+                    put("roadTaxExpiryIso", v.roadTaxExpiryIso)
+                    put("insuranceExpiryIso", v.insuranceExpiryIso)
                 })
             }
             put("vehicles", vArray)

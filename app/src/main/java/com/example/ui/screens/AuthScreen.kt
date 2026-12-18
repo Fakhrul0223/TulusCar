@@ -68,7 +68,7 @@ fun AuthScreen(
     language: AppLanguage,
     themeMode: ThemeMode,
     authMessage: String?,
-    onSignInWithGoogle: () -> Unit,
+    onOpenEmailAuth: (createMode: Boolean) -> Unit,
     onContinueAsGuest: () -> Unit,
     onSelectLanguage: (AppLanguage) -> Unit,
     onSelectThemeMode: (ThemeMode) -> Unit,
@@ -320,9 +320,9 @@ fun AuthScreen(
 
                     Spacer(modifier = Modifier.height(4.dp))
 
-                    // Primary Google Sign-In CTA
+                    // Primary Create TulusCar Account CTA (No Google Account Needed)
                     Button(
-                        onClick = onSignInWithGoogle,
+                        onClick = { onOpenEmailAuth(true) },
                         enabled = !isSigningIn,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = VerifiedTeal,
@@ -333,7 +333,7 @@ fun AuthScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = 52.dp)
-                            .testTag("google_sign_in_button")
+                            .testTag("create_tulus_account_button")
                     ) {
                         if (isSigningIn) {
                             CircularProgressIndicator(
@@ -350,16 +350,35 @@ fun AuthScreen(
                         } else {
                             Icon(
                                 imageVector = Icons.Default.Login,
-                                contentDescription = strings.signInWithGoogle,
+                                contentDescription = strings.createAccountLabel,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = strings.signInWithGoogle,
+                                text = strings.createAccountLabel,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 14.sp
                             )
                         }
+                    }
+
+                    OutlinedButton(
+                        onClick = { onOpenEmailAuth(false) },
+                        enabled = !isSigningIn,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, VerifiedTeal.copy(alpha = 0.5f)),
+                        contentPadding = PaddingValues(vertical = 12.dp, horizontal = 16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("sign_in_tulus_account_button")
+                    ) {
+                        Text(
+                            text = strings.signInAccountLabel,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            color = VerifiedTeal
+                        )
                     }
 
                     // Guest Local Mode CTA

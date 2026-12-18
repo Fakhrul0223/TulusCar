@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.dp
 private val TulusLightColorScheme = lightColorScheme(
     primary = DeepNavy,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFDCE6F5),
+    primaryContainer = Color(0xFFDCE5F2),
     onPrimaryContainer = DeepNavyDark,
     secondary = VerifiedTeal,
     onSecondary = Color.White,
@@ -31,7 +31,7 @@ private val TulusLightColorScheme = lightColorScheme(
     onBackground = SlateText,
     surface = CardWhite,
     onSurface = SlateText,
-    surfaceVariant = Color(0xFFF1F5F9),
+    surfaceVariant = Color(0xFFEBE7DF),
     onSurfaceVariant = SlateMuted,
     outline = SlateBorder
 )

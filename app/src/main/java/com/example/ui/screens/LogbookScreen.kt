@@ -80,6 +80,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import coil.compose.AsyncImage
 import com.example.data.local.VehicleEntity
+import com.example.ui.StorageMode
 import com.example.ui.i18n.LocalAppStrings
 import com.example.ui.theme.AlertRed
 import com.example.ui.theme.DeepNavy
@@ -114,7 +115,7 @@ fun LogbookScreen(
     vehicles: List<VehicleEntity>,
     activeVehicle: VehicleEntity?,
     isPro: Boolean,
-    isCloudSynced: Boolean = false,
+    storageMode: StorageMode = StorageMode.LOCAL_GUEST,
     onGoToGarage: () -> Unit = {},
     onSaveLog: (
         vehicleId: String,
@@ -127,7 +128,9 @@ fun LogbookScreen(
         costRm: Double,
         warrantyMonths: Int,
         notes: String,
-        receiptPath: String?
+        receiptPath: String?,
+        newRoadTaxExpiryIso: String?,
+        newInsuranceExpiryIso: String?
     ) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -155,6 +158,10 @@ fun LogbookScreen(
     var dateIso by remember { mutableStateOf(Formatters.toIsoDate()) }
     var showDatePicker by remember { mutableStateOf(false) }
 
+    var roadTaxExpiryIso by remember { mutableStateOf("") }
+    var insuranceExpiryIso by remember { mutableStateOf("") }
+    var activeCompliancePicker by remember { mutableStateOf<String?>(null) }
+
     val selectedVehicle = availableVehicles.firstOrNull { it.id == selectedVehicleId }
         ?: availableVehicles.firstOrNull()
 
@@ -174,6 +181,14 @@ fun LogbookScreen(
         selectedVehicle?.let {
             mileageText = it.odometer.toString()
             nextDueText = (it.odometer + 10000).toString()
+        }
+    }
+
+    LaunchedEffect(category) {
+        if (category == "Road Tax & Insurance") {
+            val defaultNextYear = Formatters.addMonthsToIso(dateIso, 12)
+            if (roadTaxExpiryIso.isBlank()) roadTaxExpiryIso = defaultNextYear
+            if (insuranceExpiryIso.isBlank()) insuranceExpiryIso = defaultNextYear
         }
     }
 
@@ -241,10 +256,11 @@ fun LogbookScreen(
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = when {
-                            isCloudSynced -> strings.logStorageCloudNotice
-                            isPro -> strings.logStorageLocalProNotice
-                            else -> strings.logStorageLocalNotice
+                        text = when (storageMode) {
+                            StorageMode.CLOUD_SYNCED -> strings.logStorageCloudNotice
+                            StorageMode.CLOUD_OFFLINE -> strings.internetOfflineSavedLocally
+                            StorageMode.LOCAL_PRO_TESTING -> strings.logStorageLocalProNotice
+                            StorageMode.LOCAL_GUEST -> strings.logStorageLocalNotice
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.82f)
@@ -518,6 +534,106 @@ fun LogbookScreen(
                         )
                     }
 
+                    // Road Tax & Insurance Expiry Pickers when logging Road Tax & Insurance
+                    if (category == "Road Tax & Insurance") {
+                        Surface(
+                            color = VerifiedTeal.copy(alpha = 0.08f),
+                            border = BorderStroke(1.dp, VerifiedTeal.copy(alpha = 0.35f)),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text(
+                                    text = strings.roadTaxAndInsuranceTitle,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = VerifiedTeal
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Surface(
+                                        onClick = { activeCompliancePicker = "roadTax" },
+                                        shape = RoundedCornerShape(12.dp),
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                        color = MaterialTheme.colorScheme.surface,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .defaultMinSize(minHeight = 54.dp)
+                                            .testTag("log_roadtax_expiry_button")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.CalendarToday,
+                                                contentDescription = strings.roadTaxExpiryLabel,
+                                                tint = VerifiedTeal,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Column {
+                                                Text(
+                                                    text = strings.roadTaxExpiryLabel,
+                                                    fontSize = 10.sp,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                                Text(
+                                                    text = if (roadTaxExpiryIso.isNotBlank()) Formatters.formatDateMY(roadTaxExpiryIso) else strings.notSetLabel,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Surface(
+                                        onClick = { activeCompliancePicker = "insurance" },
+                                        shape = RoundedCornerShape(12.dp),
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                        color = MaterialTheme.colorScheme.surface,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .defaultMinSize(minHeight = 54.dp)
+                                            .testTag("log_insurance_expiry_button")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.CalendarToday,
+                                                contentDescription = strings.insuranceExpiryLabel,
+                                                tint = VerifiedTeal,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Column {
+                                                Text(
+                                                    text = strings.insuranceExpiryLabel,
+                                                    fontSize = 10.sp,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                                Text(
+                                                    text = if (insuranceExpiryIso.isNotBlank()) Formatters.formatDateMY(insuranceExpiryIso) else strings.notSetLabel,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     // Receipt Photo Upload
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
@@ -774,7 +890,9 @@ fun LogbookScreen(
                                 costText.toDoubleOrNull() ?: 0.0,
                                 if (trackWarranty) warrantyMonths else 0,
                                 notes,
-                                receiptPath
+                                receiptPath,
+                                if (category == "Road Tax & Insurance") roadTaxExpiryIso.takeIf { it.isNotBlank() } else null,
+                                if (category == "Road Tax & Insurance") insuranceExpiryIso.takeIf { it.isNotBlank() } else null
                             )
                             costText = ""
                             providerName = ""
@@ -833,6 +951,42 @@ fun LogbookScreen(
             }
         ) {
             DatePicker(state = datePickerState)
+        }
+    }
+
+    activeCompliancePicker?.let { target ->
+        val currentIso = if (target == "roadTax") roadTaxExpiryIso else insuranceExpiryIso
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = Formatters.parseIsoDate(currentIso)?.time
+                ?: Formatters.parseIsoDate(Formatters.addMonthsToIso(dateIso, 12))?.time
+                ?: System.currentTimeMillis()
+        )
+        DatePickerDialog(
+            onDismissRequest = { activeCompliancePicker = null },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pickerState.selectedDateMillis?.let { millis ->
+                            val formatted = Formatters.toIsoDate(Date(millis))
+                            if (target == "roadTax") {
+                                roadTaxExpiryIso = formatted
+                            } else {
+                                insuranceExpiryIso = formatted
+                            }
+                        }
+                        activeCompliancePicker = null
+                    }
+                ) {
+                    Text(strings.confirm)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { activeCompliancePicker = null }) {
+                    Text(strings.cancel)
+                }
+            }
+        ) {
+            DatePicker(state = pickerState)
         }
     }
 }

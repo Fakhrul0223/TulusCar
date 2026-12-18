@@ -15,6 +15,8 @@ data class VehicleEntity(
     val nextOilDueDate: String, // YYYY-MM-DD
     val aircondLastKm: Int,
     val aircondIntervalKm: Int,
+    val roadTaxExpiryIso: String = "", // YYYY-MM-DD
+    val insuranceExpiryIso: String = "", // YYYY-MM-DD
     val createdAt: Long = System.currentTimeMillis()
 )
 

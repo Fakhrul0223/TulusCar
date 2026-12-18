@@ -23,6 +23,12 @@ interface TulusDao {
     @Query("UPDATE vehicles SET odometer = :newOdometer WHERE id = :vehicleId")
     suspend fun updateOdometer(vehicleId: String, newOdometer: Int)
 
+    @Query("UPDATE vehicles SET roadTaxExpiryIso = :roadTaxExpiryIso, insuranceExpiryIso = :insuranceExpiryIso WHERE id = :vehicleId")
+    suspend fun updateComplianceDates(vehicleId: String, roadTaxExpiryIso: String, insuranceExpiryIso: String)
+
+    @Query("DELETE FROM vehicles WHERE id = :vehicleId")
+    suspend fun deleteVehicleById(vehicleId: String)
+
     @Query("DELETE FROM vehicles")
     suspend fun clearVehicles()
 
@@ -40,6 +46,9 @@ interface TulusDao {
 
     @Query("DELETE FROM service_logs WHERE id = :logId")
     suspend fun deleteServiceLog(logId: String)
+
+    @Query("DELETE FROM service_logs WHERE vehicleId = :vehicleId")
+    suspend fun deleteServiceLogsForVehicle(vehicleId: String)
 
     @Query("DELETE FROM service_logs")
     suspend fun clearServiceLogs()

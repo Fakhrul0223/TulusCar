@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
@@ -94,6 +95,9 @@ import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LazadaBlue
 import com.example.ui.theme.ShopeeOrange
 import com.example.ui.theme.ShopeeOrangeDark
+import com.example.ui.theme.VerifiedGreenBg
+import com.example.ui.theme.VerifiedGreenBorder
+import com.example.ui.theme.VerifiedGreenDark
 import com.example.ui.theme.VerifiedTeal
 import com.example.ui.theme.WarmAmber
 import com.example.ui.theme.WarmAmberBg
@@ -109,6 +113,7 @@ import kotlin.math.roundToInt
 fun SpecsShopScreen(
     selectedSpecId: String,
     onSelectSpecId: (String) -> Unit,
+    onOpenUrlMessage: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -251,10 +256,10 @@ fun SpecsShopScreen(
                         },
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = Color.White,
-                            unfocusedContainerColor = Color.White,
-                            focusedTextColor = DeepNavy,
-                            unfocusedTextColor = DeepNavy,
+                            focusedContainerColor = MaterialTheme.colorScheme.surface,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                            focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                            unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
                             focusedBorderColor = VerifiedTeal,
                             unfocusedBorderColor = Color.Transparent
                         ),
@@ -355,10 +360,10 @@ fun SpecsShopScreen(
                                     ExposedDropdownMenuDefaults.TrailingIcon(expanded = modelDropdownExpanded)
                                 },
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedContainerColor = Color.White,
-                                    unfocusedContainerColor = Color.White,
-                                    focusedTextColor = DeepNavy,
-                                    unfocusedTextColor = DeepNavy,
+                                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                                    focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                    unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
                                     focusedBorderColor = VerifiedTeal,
                                     unfocusedBorderColor = Color.Transparent
                                 ),
@@ -587,17 +592,17 @@ fun SpecsShopScreen(
                                 val alertBg = when {
                                     isHighMarkup -> AlertRedBg
                                     isModerateMarkup -> WarmAmberBg
-                                    else -> Color(0xFFECFDF5)
+                                    else -> VerifiedGreenBg
                                 }
                                 val alertBorder = when {
                                     isHighMarkup -> AlertRedBorder
                                     isModerateMarkup -> WarmAmberBorder
-                                    else -> Color(0xFFA7F3D0)
+                                    else -> VerifiedGreenBorder
                                 }
                                 val alertTextColor = when {
                                     isHighMarkup -> AlertRedDark
                                     isModerateMarkup -> WarmAmberDark
-                                    else -> Color(0xFF065F46)
+                                    else -> VerifiedGreenDark
                                 }
 
                                 Surface(
@@ -660,8 +665,7 @@ fun SpecsShopScreen(
             ComponentSpecCard(
                 comp = comp,
                 onOpenUrl = { url ->
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                    context.startActivity(intent)
+                    openExternalUrl(context, url, strings.appLanguage == com.example.data.local.AppLanguage.MS, onOpenUrlMessage)
                 }
             )
         }
@@ -692,15 +696,14 @@ fun SpecsShopScreen(
                             }
                             Surface(
                                 onClick = {
-                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                                    context.startActivity(intent)
+                                    openExternalUrl(context, url, strings.appLanguage == com.example.data.local.AppLanguage.MS, onOpenUrlMessage)
                                 },
                                 color = MaterialTheme.colorScheme.surface,
                                 shape = RoundedCornerShape(10.dp),
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .defaultMinSize(minHeight = 44.dp)
+                                    .defaultMinSize(minHeight = 48.dp)
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
@@ -937,7 +940,7 @@ private fun OfficialStoreButton(
         color = bgColor,
         shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, borderColor),
-        modifier = modifier.defaultMinSize(minHeight = 44.dp)
+        modifier = modifier.defaultMinSize(minHeight = 48.dp)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
@@ -959,5 +962,30 @@ private fun OfficialStoreButton(
                 modifier = Modifier.size(11.dp)
             )
         }
+    }
+}
+
+private fun openExternalUrl(
+    context: Context,
+    rawUrl: String,
+    isMs: Boolean,
+    onMessage: (String) -> Unit
+) {
+    val normalizedUrl = rawUrl.trim().let {
+        if (it.startsWith("http://") || it.startsWith("https://")) it else "https://$it"
+    }
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(normalizedUrl)).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    runCatching {
+        context.startActivity(intent)
+    }.onFailure {
+        onMessage(
+            if (isMs) {
+                "Tiada pelayar atau aplikasi ditemui untuk membuka pautan ini."
+            } else {
+                "No browser or app found on this device to open the store link."
+            }
+        )
     }
 }

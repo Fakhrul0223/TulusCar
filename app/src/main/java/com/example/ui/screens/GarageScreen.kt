@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,17 +24,25 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Business
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.EditCalendar
 import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material.icons.filled.Shield
@@ -45,6 +54,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -60,6 +71,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -96,6 +108,10 @@ import com.example.ui.theme.AlertRedDark
 import com.example.ui.theme.DeepNavy
 import com.example.ui.theme.DeepNavyLight
 import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.theme.CardWhite
+import com.example.ui.theme.VerifiedGreenBg
+import com.example.ui.theme.VerifiedGreenBorder
+import com.example.ui.theme.VerifiedGreenDark
 import com.example.ui.theme.VerifiedTeal
 import com.example.ui.theme.WarmAmber
 import com.example.ui.theme.WarmAmberBg
@@ -103,6 +119,7 @@ import com.example.ui.theme.WarmAmberBorder
 import com.example.ui.theme.WarmAmberDark
 import com.example.util.Formatters
 import java.io.File
+import java.util.Date
 import kotlin.math.abs
 
 @Composable
@@ -111,10 +128,21 @@ fun GarageScreen(
     activeVehicle: VehicleEntity?,
     logs: List<ServiceLogEntity>,
     isPro: Boolean,
+    isGuest: Boolean,
     healthBadges: List<HealthBadge>,
     onSelectVehicle: (VehicleEntity, Int) -> Unit,
     onUpdateOdometer: (String, Int) -> Unit,
-    onAddVehicle: (specId: String, plate: String, year: Int, odometer: Int) -> Unit,
+    onUpdateComplianceDates: (String, String, String) -> Unit,
+    onAddVehicle: (
+        specId: String,
+        plate: String,
+        year: Int,
+        odometer: Int,
+        roadTaxExpiryIso: String,
+        insuranceExpiryIso: String
+    ) -> Unit,
+    onRemoveVehicle: (String) -> Unit,
+    onOpenAuthDialog: (createMode: Boolean) -> Unit,
     onPromptUpgrade: (String) -> Unit,
     onGoToSpecs: (String) -> Unit,
     onGoToLog: () -> Unit,
@@ -122,7 +150,9 @@ fun GarageScreen(
 ) {
     val strings = LocalAppStrings.current
     var showOdoDialog by remember { mutableStateOf(false) }
+    var showComplianceDialog by remember { mutableStateOf(false) }
     var showAddCarDialog by remember { mutableStateOf(false) }
+    var detailVehicle by remember { mutableStateOf<VehicleEntity?>(null) }
     var previewReceiptLog by remember { mutableStateOf<ServiceLogEntity?>(null) }
 
     val vehicleLogs = remember(logs, activeVehicle?.id) {
@@ -168,11 +198,11 @@ fun GarageScreen(
                         shape = RoundedCornerShape(50),
                         color = VerifiedTeal.copy(alpha = 0.14f),
                         modifier = Modifier
-                            .defaultMinSize(minHeight = 40.dp)
+                            .defaultMinSize(minHeight = 48.dp)
                             .testTag("add_vehicle_button")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
@@ -209,6 +239,15 @@ fun GarageScreen(
                         }
                     }
                 }
+            }
+        }
+
+        // Cloud Backup Recommendation ("Saranan") for Guest / Unauthenticated users
+        if (isGuest) {
+            item {
+                CloudRecommendationBanner(
+                    onCreateAccountClick = { onOpenAuthDialog(true) }
+                )
             }
         }
 
@@ -305,12 +344,14 @@ fun GarageScreen(
                 }
             }
         } else {
-            // Active Vehicle Hero Card + Health Badges
+            // Active Vehicle Hero Card + Road Tax & Insurance Strip + Health Badges
             item {
                 ActiveVehicleHeroCard(
                     vehicle = activeVehicle,
                     healthBadges = healthBadges,
+                    onOpenDetail = { detailVehicle = activeVehicle },
                     onOpenOdoUpdater = { showOdoDialog = true },
+                    onEditCompliance = { showComplianceDialog = true },
                     onOpenSpecs = { onGoToSpecs(activeVehicle.specId) }
                 )
             }
@@ -404,13 +445,49 @@ fun GarageScreen(
         )
     }
 
+    // Road Tax & Insurance Expiry Reminders Dialog
+    if (showComplianceDialog && activeVehicle != null) {
+        ComplianceRemindersDialog(
+            vehicle = activeVehicle,
+            onDismiss = { showComplianceDialog = false },
+            onSave = { roadTaxIso, insuranceIso ->
+                onUpdateComplianceDates(activeVehicle.id, roadTaxIso, insuranceIso)
+                showComplianceDialog = false
+            }
+        )
+    }
+
     // Add Vehicle Dialog
     if (showAddCarDialog) {
         AddVehicleDialog(
             onDismiss = { showAddCarDialog = false },
-            onCreate = { specId, plate, year, odo ->
-                onAddVehicle(specId, plate, year, odo)
+            onCreate = { specId, plate, year, odo, roadTaxIso, insuranceIso ->
+                onAddVehicle(specId, plate, year, odo, roadTaxIso, insuranceIso)
                 showAddCarDialog = false
+            }
+        )
+    }
+
+    // Vehicle Detail & Remove Car Dialog (opened by clicking the car detail header)
+    detailVehicle?.let { selectedVehicle ->
+        val logsForVehicle = remember(logs, selectedVehicle.id) {
+            logs.filter { it.vehicleId == selectedVehicle.id }
+        }
+        VehicleDetailDialog(
+            vehicle = selectedVehicle,
+            serviceLogs = logsForVehicle,
+            onDismiss = { detailVehicle = null },
+            onOpenSpecs = {
+                detailVehicle = null
+                onGoToSpecs(selectedVehicle.specId)
+            },
+            onEditCompliance = {
+                detailVehicle = null
+                showComplianceDialog = true
+            },
+            onRemoveConfirmed = {
+                detailVehicle = null
+                onRemoveVehicle(selectedVehicle.id)
             }
         )
     }
@@ -421,6 +498,68 @@ fun GarageScreen(
             log = log,
             onDismiss = { previewReceiptLog = null }
         )
+    }
+}
+
+@Composable
+private fun CloudRecommendationBanner(
+    onCreateAccountClick: () -> Unit
+) {
+    val strings = LocalAppStrings.current
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, VerifiedTeal.copy(alpha = 0.45f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(VerifiedTeal.copy(alpha = 0.06f))
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.CloudUpload,
+                    contentDescription = strings.cloudRecommendationTitle,
+                    tint = VerifiedTeal,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    text = strings.cloudRecommendationTitle,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            Text(
+                text = strings.cloudRecommendationBody,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Button(
+                onClick = onCreateAccountClick,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = VerifiedTeal,
+                    contentColor = Color.White
+                ),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag("garage_cloud_recommendation_cta")
+            ) {
+                Text(
+                    text = strings.cloudRecommendationCta,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            }
+        }
     }
 }
 
@@ -521,11 +660,19 @@ private fun VehicleSwitcherChip(
 private fun ActiveVehicleHeroCard(
     vehicle: VehicleEntity,
     healthBadges: List<HealthBadge>,
+    onOpenDetail: () -> Unit,
     onOpenOdoUpdater: () -> Unit,
+    onEditCompliance: () -> Unit,
     onOpenSpecs: () -> Unit
 ) {
     val strings = LocalAppStrings.current
     val kmToNextOil = vehicle.nextOilDueKm - vehicle.odometer
+    val roadTaxStatus = remember(vehicle.roadTaxExpiryIso) {
+        Formatters.getExpiryDateStatus(vehicle.roadTaxExpiryIso)
+    }
+    val insuranceStatus = remember(vehicle.insuranceExpiryIso) {
+        Formatters.getExpiryDateStatus(vehicle.insuranceExpiryIso)
+    }
 
     Card(
         shape = RoundedCornerShape(20.dp),
@@ -548,19 +695,55 @@ private fun ActiveVehicleHeroCard(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.Top
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Surface(
-                                color = Color.White.copy(alpha = 0.16f),
-                                shape = RoundedCornerShape(50)
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .defaultMinSize(minHeight = 48.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable(onClick = onOpenDetail)
+                                .padding(end = 8.dp, top = 2.dp, bottom = 2.dp)
+                                .testTag("vehicle_detail_trigger")
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Text(
-                                    text = "${vehicle.plate}  •  ${vehicle.year}",
-                                    fontFamily = JetBrainsMonoFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 11.sp,
-                                    color = Color.White,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
+                                Surface(
+                                    color = Color.White.copy(alpha = 0.16f),
+                                    shape = RoundedCornerShape(50)
+                                ) {
+                                    Text(
+                                        text = "${vehicle.plate}  •  ${vehicle.year}",
+                                        fontFamily = JetBrainsMonoFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 11.sp,
+                                        color = Color.White,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                                Surface(
+                                    color = Color.White.copy(alpha = 0.12f),
+                                    shape = RoundedCornerShape(50)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text(
+                                            text = strings.carDetailsBadge,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF5EEAD4)
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Default.ChevronRight,
+                                            contentDescription = strings.vehicleDetailsTitle,
+                                            tint = Color(0xFF5EEAD4),
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                    }
+                                }
                             }
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
@@ -576,7 +759,7 @@ private fun ActiveVehicleHeroCard(
                             shape = RoundedCornerShape(12.dp),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                             modifier = Modifier
-                                .defaultMinSize(minHeight = 40.dp)
+                                .defaultMinSize(minHeight = 48.dp)
                                 .testTag("hero_oem_specs_button")
                         ) {
                             Text(
@@ -631,13 +814,13 @@ private fun ActiveVehicleHeroCard(
                             Button(
                                 onClick = onOpenOdoUpdater,
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color.White,
+                                    containerColor = CardWhite,
                                     contentColor = DeepNavy
                                 ),
                                 shape = RoundedCornerShape(12.dp),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                                 modifier = Modifier
-                                    .defaultMinSize(minHeight = 44.dp)
+                                    .defaultMinSize(minHeight = 48.dp)
                                     .testTag("update_odometer_button")
                             ) {
                                 Text(
@@ -677,6 +860,81 @@ private fun ActiveVehicleHeroCard(
                 }
             }
 
+            // Road Tax & Vehicle Insurance Expiry Strip
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = strings.roadTaxAndInsuranceTitle,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        OutlinedButton(
+                            onClick = onEditCompliance,
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(1.dp, VerifiedTeal.copy(alpha = 0.5f)),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("edit_compliance_reminders_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.EditCalendar,
+                                contentDescription = strings.editReminders,
+                                tint = VerifiedTeal,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = strings.editReminders,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = VerifiedTeal
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        ComplianceExpiryTile(
+                            label = strings.roadTaxExpiryLabel,
+                            expiryIso = vehicle.roadTaxExpiryIso,
+                            status = roadTaxStatus,
+                            onClick = onEditCompliance,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("roadtax_tile")
+                        )
+                        ComplianceExpiryTile(
+                            label = strings.insuranceExpiryLabel,
+                            expiryIso = vehicle.insuranceExpiryIso,
+                            status = insuranceStatus,
+                            onClick = onEditCompliance,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("insurance_tile")
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+
             // Color-Coded Urgency Pills
             Column(
                 modifier = Modifier
@@ -699,13 +957,85 @@ private fun ActiveVehicleHeroCard(
 }
 
 @Composable
+private fun ComplianceExpiryTile(
+    label: String,
+    expiryIso: String,
+    status: com.example.util.WarrantyStatus?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val strings = LocalAppStrings.current
+    val pillColor = when {
+        status == null -> MaterialTheme.colorScheme.onSurfaceVariant
+        status.isExpired -> AlertRed
+        status.isExpiringSoon -> WarmAmber
+        else -> VerifiedTeal
+    }
+    Surface(
+        onClick = onClick,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            1.dp,
+            when {
+                status == null -> MaterialTheme.colorScheme.outline
+                status.isExpired -> AlertRedBorder
+                status.isExpiringSoon -> WarmAmberBorder
+                else -> VerifiedTeal.copy(alpha = 0.4f)
+            }
+        ),
+        shape = RoundedCornerShape(12.dp),
+        modifier = modifier.defaultMinSize(minHeight = 64.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Text(
+                text = label,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = if (expiryIso.isNotBlank()) Formatters.formatDateMY(expiryIso) else strings.setExpiryReminder,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = if (expiryIso.isNotBlank()) MaterialTheme.colorScheme.onSurface else VerifiedTeal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (status != null) {
+                Text(
+                    text = if (status.isExpired) {
+                        strings.expiredDaysAgoShort(abs(status.daysRemaining))
+                    } else {
+                        strings.expiresInDaysShort(status.daysRemaining)
+                    },
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = pillColor
+                )
+            } else {
+                Text(
+                    text = strings.notSetLabel,
+                    fontSize = 10.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun UrgencyPillRow(badge: HealthBadge) {
     val (bg, border, pillColor, textColor, icon) = when (badge.level) {
         UrgencyLevel.GREEN -> Tuple5(
-            Color(0xFFECFDF5),
-            Color(0xFFA7F3D0),
+            VerifiedGreenBg,
+            VerifiedGreenBorder,
             VerifiedTeal,
-            Color(0xFF064E3B),
+            VerifiedGreenDark,
             Icons.Default.CheckCircle
         )
         UrgencyLevel.AMBER -> Tuple5(
@@ -1045,9 +1375,172 @@ private fun OdometerUpdateDialog(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+private fun ComplianceRemindersDialog(
+    vehicle: VehicleEntity,
+    onDismiss: () -> Unit,
+    onSave: (roadTaxExpiryIso: String, insuranceExpiryIso: String) -> Unit
+) {
+    val strings = LocalAppStrings.current
+    var roadTaxIso by remember { mutableStateOf(vehicle.roadTaxExpiryIso) }
+    var insuranceIso by remember { mutableStateOf(vehicle.insuranceExpiryIso) }
+    var activePicker by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = "${strings.roadTaxAndInsuranceTitle} (${vehicle.plate})",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                ExpiryDateSelectorRow(
+                    label = strings.roadTaxExpiryLabel,
+                    isoDate = roadTaxIso,
+                    onPick = { activePicker = "roadTax" },
+                    onClear = { roadTaxIso = "" },
+                    testTag = "dialog_roadtax_picker"
+                )
+                ExpiryDateSelectorRow(
+                    label = strings.insuranceExpiryLabel,
+                    isoDate = insuranceIso,
+                    onPick = { activePicker = "insurance" },
+                    onClear = { insuranceIso = "" },
+                    testTag = "dialog_insurance_picker"
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSave(roadTaxIso, insuranceIso) },
+                colors = ButtonDefaults.buttonColors(containerColor = VerifiedTeal),
+                modifier = Modifier
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag("save_compliance_reminders_button")
+            ) {
+                Text(strings.saveReminders)
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+            ) {
+                Text(strings.cancel)
+            }
+        }
+    )
+
+    activePicker?.let { target ->
+        val currentIso = if (target == "roadTax") roadTaxIso else insuranceIso
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = Formatters.parseIsoDate(currentIso)?.time
+                ?: Formatters.parseIsoDate(Formatters.addMonthsToIso(Formatters.toIsoDate(), 12))?.time
+                ?: System.currentTimeMillis()
+        )
+        DatePickerDialog(
+            onDismissRequest = { activePicker = null },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pickerState.selectedDateMillis?.let { millis ->
+                            val formatted = Formatters.toIsoDate(Date(millis))
+                            if (target == "roadTax") roadTaxIso = formatted else insuranceIso = formatted
+                        }
+                        activePicker = null
+                    }
+                ) {
+                    Text(strings.confirm)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { activePicker = null }) {
+                    Text(strings.cancel)
+                }
+            }
+        ) {
+            DatePicker(state = pickerState)
+        }
+    }
+}
+
+@Composable
+private fun ExpiryDateSelectorRow(
+    label: String,
+    isoDate: String,
+    onPick: () -> Unit,
+    onClear: () -> Unit,
+    testTag: String
+) {
+    val strings = LocalAppStrings.current
+    Surface(
+        onClick = onPick,
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 56.dp)
+            .testTag(testTag)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.CalendarToday,
+                    contentDescription = label,
+                    tint = VerifiedTeal,
+                    modifier = Modifier.size(18.dp)
+                )
+                Column {
+                    Text(
+                        text = label,
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = if (isoDate.isNotBlank()) Formatters.formatDateMY(isoDate) else strings.notSetLabel,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+            if (isoDate.isNotBlank()) {
+                TextButton(
+                    onClick = onClear,
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                ) {
+                    Text(strings.clearDateLabel, fontSize = 11.sp, color = AlertRed)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 private fun AddVehicleDialog(
     onDismiss: () -> Unit,
-    onCreate: (specId: String, plate: String, year: Int, odometer: Int) -> Unit
+    onCreate: (
+        specId: String,
+        plate: String,
+        year: Int,
+        odometer: Int,
+        roadTaxExpiryIso: String,
+        insuranceExpiryIso: String
+    ) -> Unit
 ) {
     val strings = LocalAppStrings.current
     val allBrands = remember(MalaysiaCarSpecs.totalEntries) { MalaysiaCarSpecs.brands }
@@ -1068,6 +1561,9 @@ private fun AddVehicleDialog(
     var plateError by remember { mutableStateOf(false) }
     var year by remember { mutableStateOf("2024") }
     var odometer by remember { mutableStateOf("") }
+    var roadTaxExpiryIso by remember { mutableStateOf("") }
+    var insuranceExpiryIso by remember { mutableStateOf("") }
+    var activePicker by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1079,7 +1575,12 @@ private fun AddVehicleDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 // Step 1: Car Brand Selector (15 Brands)
                 ExposedDropdownMenuBox(
                     expanded = brandExpanded,
@@ -1213,6 +1714,22 @@ private fun AddVehicleDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                // Optional Road Tax & Insurance Expiry Reminders
+                ExpiryDateSelectorRow(
+                    label = strings.roadTaxExpiryLabel,
+                    isoDate = roadTaxExpiryIso,
+                    onPick = { activePicker = "roadTax" },
+                    onClear = { roadTaxExpiryIso = "" },
+                    testTag = "add_car_roadtax_picker"
+                )
+                ExpiryDateSelectorRow(
+                    label = strings.insuranceExpiryLabel,
+                    isoDate = insuranceExpiryIso,
+                    onPick = { activePicker = "insurance" },
+                    onClear = { insuranceExpiryIso = "" },
+                    testTag = "add_car_insurance_picker"
+                )
             }
         },
         confirmButton = {
@@ -1225,22 +1742,61 @@ private fun AddVehicleDialog(
                             selectedSpec.id,
                             plate,
                             year.toIntOrNull() ?: 2024,
-                            odometer.toIntOrNull() ?: 0
+                            odometer.toIntOrNull() ?: 0,
+                            roadTaxExpiryIso,
+                            insuranceExpiryIso
                         )
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = VerifiedTeal),
-                modifier = Modifier.testTag("confirm_add_car_button")
+                modifier = Modifier
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag("confirm_add_car_button")
             ) {
                 Text(strings.addVehicleButton)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+            ) {
                 Text(strings.cancel)
             }
         }
     )
+
+    activePicker?.let { target ->
+        val currentIso = if (target == "roadTax") roadTaxExpiryIso else insuranceExpiryIso
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = Formatters.parseIsoDate(currentIso)?.time
+                ?: Formatters.parseIsoDate(Formatters.addMonthsToIso(Formatters.toIsoDate(), 12))?.time
+                ?: System.currentTimeMillis()
+        )
+        DatePickerDialog(
+            onDismissRequest = { activePicker = null },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pickerState.selectedDateMillis?.let { millis ->
+                            val formatted = Formatters.toIsoDate(Date(millis))
+                            if (target == "roadTax") roadTaxExpiryIso = formatted else insuranceExpiryIso = formatted
+                        }
+                        activePicker = null
+                    }
+                ) {
+                    Text(strings.confirm)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { activePicker = null }) {
+                    Text(strings.cancel)
+                }
+            }
+        ) {
+            DatePicker(state = pickerState)
+        }
+    }
 }
 
 @Composable
@@ -1303,5 +1859,256 @@ private fun ReceiptPreviewDialog(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun VehicleDetailDialog(
+    vehicle: VehicleEntity,
+    serviceLogs: List<ServiceLogEntity>,
+    onDismiss: () -> Unit,
+    onOpenSpecs: () -> Unit,
+    onEditCompliance: () -> Unit,
+    onRemoveConfirmed: () -> Unit
+) {
+    val strings = LocalAppStrings.current
+    var showConfirmDelete by remember { mutableStateOf(false) }
+    val totalSpendRm = remember(serviceLogs) { serviceLogs.sumOf { it.costRm } }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Brush.linearGradient(listOf(DeepNavy, DeepNavyLight)))
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Info,
+                            contentDescription = strings.vehicleDetailsTitle,
+                            tint = Color(0xFF5EEAD4),
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Column {
+                            Text(
+                                text = strings.vehicleDetailsTitle,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF5EEAD4)
+                            )
+                            Text(
+                                text = vehicle.model,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White
+                            )
+                            Text(
+                                text = "${vehicle.plate} • ${vehicle.year}",
+                                fontFamily = JetBrainsMonoFamily,
+                                fontSize = 12.sp,
+                                color = Color.White.copy(alpha = 0.85f)
+                            )
+                        }
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = strings.cancel,
+                            tint = Color.White
+                        )
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    VehicleDetailSpecRow(
+                        label = strings.currentOdometer,
+                        value = Formatters.formatKm(vehicle.odometer)
+                    )
+                    VehicleDetailSpecRow(
+                        label = strings.nextOilLabel,
+                        value = "${Formatters.formatKm(vehicle.nextOilDueKm)} (${Formatters.formatDateMY(vehicle.nextOilDueDate)})"
+                    )
+                    VehicleDetailSpecRow(
+                        label = strings.roadTaxExpiryLabel,
+                        value = if (vehicle.roadTaxExpiryIso.isNotBlank()) Formatters.formatDateMY(vehicle.roadTaxExpiryIso) else strings.notSetLabel
+                    )
+                    VehicleDetailSpecRow(
+                        label = strings.insuranceExpiryLabel,
+                        value = if (vehicle.insuranceExpiryIso.isNotBlank()) Formatters.formatDateMY(vehicle.insuranceExpiryIso) else strings.notSetLabel
+                    )
+                    VehicleDetailSpecRow(
+                        label = strings.loggedServicesSummary,
+                        value = strings.servicesCountAmount(serviceLogs.size, Formatters.formatRM(totalSpendRm))
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = onEditCompliance,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .defaultMinSize(minHeight = 48.dp)
+                        ) {
+                            Text(
+                                text = strings.editReminders,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Button(
+                            onClick = onOpenSpecs,
+                            colors = ButtonDefaults.buttonColors(containerColor = VerifiedTeal),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .defaultMinSize(minHeight = 48.dp)
+                        ) {
+                            Text(
+                                text = strings.oemSpecs,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outline,
+                        modifier = Modifier.padding(vertical = 4.dp)
+                    )
+
+                    OutlinedButton(
+                        onClick = { showConfirmDelete = true },
+                        border = BorderStroke(1.dp, AlertRedBorder),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = AlertRedBg,
+                            contentColor = AlertRedDark
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("remove_car_from_detail_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.DeleteOutline,
+                            contentDescription = strings.removeCarFromGarage,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = strings.removeCarFromGarage,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showConfirmDelete) {
+        AlertDialog(
+            onDismissRequest = { showConfirmDelete = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.DeleteOutline,
+                    contentDescription = strings.removeCarFromGarage,
+                    tint = AlertRed,
+                    modifier = Modifier.size(28.dp)
+                )
+            },
+            title = {
+                Text(
+                    text = strings.removeCarConfirmTitle(vehicle.plate),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = strings.removeCarConfirmBody(vehicle.model, vehicle.plate, serviceLogs.size),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showConfirmDelete = false
+                        onRemoveConfirmed()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AlertRed,
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("confirm_remove_car_button")
+                ) {
+                    Text(strings.removeCarConfirmAction)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showConfirmDelete = false },
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                ) {
+                    Text(strings.cancel)
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun VehicleDetailSpecRow(
+    label: String,
+    value: String
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                shape = RoundedCornerShape(10.dp)
+            )
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(0.9f)
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1.1f)
+        )
     }
 }

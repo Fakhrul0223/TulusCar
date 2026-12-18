@@ -27,6 +27,18 @@ class TulusRepository(
     val activeVehicleIdFlow: Flow<String> = prefs.activeVehicleIdFlow
     val languageFlow: Flow<AppLanguage> = prefs.languageFlow
     val themeModeFlow: Flow<ThemeMode> = prefs.themeModeFlow
+    val pendingCloudSyncFlow: Flow<Boolean> = prefs.pendingCloudSyncFlow
+
+    suspend fun getLastSyncedUid(): String = prefs.getLastSyncedUid()
+    suspend fun setLastSyncedUid(uid: String) = prefs.setLastSyncedUid(uid)
+    suspend fun hasPendingCloudSync(): Boolean = prefs.hasPendingCloudSync()
+    suspend fun setPendingCloudSync(pending: Boolean) = prefs.setPendingCloudSync(pending)
+    suspend fun isPro(): Boolean = prefs.isPro()
+    suspend fun getLanguage(): AppLanguage = prefs.getLanguage()
+    suspend fun getPendingDeletedVehicleIds(): Set<String> = prefs.getPendingDeletedVehicleIds()
+    suspend fun addPendingDeletedVehicleId(vehicleId: String) = prefs.addPendingDeletedVehicleId(vehicleId)
+    suspend fun removePendingDeletedVehicleId(vehicleId: String) = prefs.removePendingDeletedVehicleId(vehicleId)
+    suspend fun clearPendingDeletedVehicleIds() = prefs.clearPendingDeletedVehicleIds()
 
     suspend fun ensureInitialDemoData() = withContext(Dispatchers.IO) {
         if (!prefs.hasClearedLegacyPreseed()) {
@@ -50,6 +62,71 @@ class TulusRepository(
         dao.clearServiceLogs()
         dao.clearVehicles()
         prefs.setActiveVehicleId("")
+        prefs.setPendingCloudSync(false)
+        prefs.clearPendingDeletedVehicleIds()
+    }
+
+    suspend fun removeVehicle(vehicleId: String) = withContext(Dispatchers.IO) {
+        val logsToDelete = dao.getServiceLogsSnapshot().filter { it.vehicleId == vehicleId }
+        logsToDelete.forEach { log ->
+            val path = log.receiptPath
+            if (!path.isNullOrBlank()) {
+                runCatching { File(path).delete() }
+            }
+        }
+        dao.deleteServiceLogsForVehicle(vehicleId)
+        dao.deleteVehicleById(vehicleId)
+
+        val remaining = dao.getVehiclesSnapshot()
+        prefs.setActiveVehicleId(remaining.firstOrNull()?.id ?: "")
+    }
+
+    suspend fun mergeCloudIntoLocal(
+        cloudVehicles: List<VehicleEntity>,
+        cloudLogs: List<ServiceLogEntity>,
+        replaceExisting: Boolean,
+        preserveReceiptPaths: Boolean = !replaceExisting
+    ) = withContext(Dispatchers.IO) {
+        val existingLogs = dao.getServiceLogsSnapshot()
+        val existingReceiptPaths = if (preserveReceiptPaths) {
+            existingLogs
+                .mapNotNull { log -> log.receiptPath?.takeIf { it.isNotBlank() }?.let { log.id to it } }
+                .toMap()
+        } else {
+            emptyMap()
+        }
+        if (replaceExisting) {
+            val cloudVehIds = cloudVehicles.map { it.id }.toSet()
+            val cloudLogIds = cloudLogs.map { it.id }.toSet()
+
+            existingLogs.forEach { localLog ->
+                if (localLog.id !in cloudLogIds) {
+                    if (!preserveReceiptPaths && !localLog.receiptPath.isNullOrBlank()) {
+                        runCatching { File(localLog.receiptPath).delete() }
+                    }
+                    dao.deleteServiceLog(localLog.id)
+                }
+            }
+            dao.getVehiclesSnapshot().forEach { localVeh ->
+                if (localVeh.id !in cloudVehIds) {
+                    dao.deleteVehicleById(localVeh.id)
+                }
+            }
+        }
+        if (cloudVehicles.isNotEmpty()) {
+            dao.insertVehicles(cloudVehicles)
+        }
+        if (cloudLogs.isNotEmpty()) {
+            val mergedLogs = cloudLogs.map { log ->
+                val localPath = existingReceiptPaths[log.id]
+                if (log.receiptPath.isNullOrBlank() && !localPath.isNullOrBlank()) {
+                    log.copy(receiptPath = localPath)
+                } else {
+                    log
+                }
+            }
+            dao.insertServiceLogs(mergedLogs)
+        }
     }
 
     suspend fun getLocalSnapshot(): Pair<List<VehicleEntity>, List<ServiceLogEntity>> =
@@ -61,21 +138,43 @@ class TulusRepository(
         dao.updateOdometer(vehicleId, newOdometer)
     }
 
+    suspend fun updateComplianceDates(
+        vehicleId: String,
+        roadTaxExpiryIso: String,
+        insuranceExpiryIso: String
+    ) {
+        dao.updateComplianceDates(vehicleId, roadTaxExpiryIso, insuranceExpiryIso)
+    }
+
     suspend fun addVehicle(vehicle: VehicleEntity) {
         dao.insertVehicle(vehicle)
         prefs.setActiveVehicleId(vehicle.id)
     }
 
-    suspend fun addServiceLog(log: ServiceLogEntity): VehicleEntity? {
+    suspend fun addServiceLog(
+        log: ServiceLogEntity,
+        newRoadTaxExpiryIso: String? = null,
+        newInsuranceExpiryIso: String? = null
+    ): VehicleEntity? {
         dao.insertServiceLog(log)
         val currentVehicles = dao.getVehiclesSnapshot()
         val target = currentVehicles.firstOrNull { it.id == log.vehicleId } ?: return null
-        val updated = computeUpdatedVehicleAfterLog(target, log)
+        val updated = computeUpdatedVehicleAfterLog(
+            target = target,
+            log = log,
+            newRoadTaxExpiryIso = newRoadTaxExpiryIso,
+            newInsuranceExpiryIso = newInsuranceExpiryIso
+        )
         dao.insertVehicle(updated)
         return updated
     }
 
-    fun computeUpdatedVehicleAfterLog(target: VehicleEntity, log: ServiceLogEntity): VehicleEntity {
+    fun computeUpdatedVehicleAfterLog(
+        target: VehicleEntity,
+        log: ServiceLogEntity,
+        newRoadTaxExpiryIso: String? = null,
+        newInsuranceExpiryIso: String? = null
+    ): VehicleEntity {
         val updatedOdo = maxOf(target.odometer, log.mileage)
         val updatedOilDue = if (log.category == "Engine Oil & Filter" && log.nextDueMileage > 0) {
             log.nextDueMileage
@@ -87,10 +186,22 @@ class TulusRepository(
         } else {
             target.aircondLastKm
         }
+        val updatedRoadTax = if (!newRoadTaxExpiryIso.isNullOrBlank()) {
+            newRoadTaxExpiryIso
+        } else {
+            target.roadTaxExpiryIso
+        }
+        val updatedInsurance = if (!newInsuranceExpiryIso.isNullOrBlank()) {
+            newInsuranceExpiryIso
+        } else {
+            target.insuranceExpiryIso
+        }
         return target.copy(
             odometer = updatedOdo,
             nextOilDueKm = updatedOilDue,
-            aircondLastKm = updatedAircond
+            aircondLastKm = updatedAircond,
+            roadTaxExpiryIso = updatedRoadTax,
+            insuranceExpiryIso = updatedInsurance
         )
     }
 
@@ -144,6 +255,8 @@ class TulusRepository(
                     put("odometer", v.odometer)
                     put("nextOilDueKm", v.nextOilDueKm)
                     put("nextOilDueDate", v.nextOilDueDate)
+                    put("roadTaxExpiryIso", v.roadTaxExpiryIso)
+                    put("insuranceExpiryIso", v.insuranceExpiryIso)
                 })
             }
             put("vehicles", vArray)

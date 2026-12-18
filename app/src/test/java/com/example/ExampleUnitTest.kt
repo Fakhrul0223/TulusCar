@@ -126,6 +126,35 @@ class ExampleUnitTest {
     }
 
     @Test
+    fun expiryDateStatusDetectsActiveDueSoonAndExpired() {
+        val expiredCal = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -5) }
+        val expired = Formatters.getExpiryDateStatus(Formatters.toIsoDate(expiredCal.time))
+        assertNotNull(expired)
+        assertTrue(expired!!.isExpired)
+
+        val soonCal = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 15) }
+        val soon = Formatters.getExpiryDateStatus(Formatters.toIsoDate(soonCal.time))
+        assertNotNull(soon)
+        assertFalse(soon!!.isExpired)
+        assertTrue(soon.isExpiringSoon)
+
+        val nextYearIso = Formatters.addMonthsToIso("2026-12-11", 12)
+        assertEquals("2027-12-11", nextYearIso)
+    }
+
+    @Test
+    fun ecommerceLinksStripInvalidFiltersAndCleanQueries() {
+        val links = MalaysiaCarSpecs.buildEcommerceLinks("Perodua Myvi (2019–2024 G3) 0W-20 / 4L [Original]")
+        assertTrue(links.shopeeUrl.startsWith("https://shopee.com.my/search?keyword="))
+        assertFalse(links.shopeeUrl.contains("&mall=true"))
+        assertTrue(links.lazadaUrl.startsWith("https://www.lazada.com.my/catalog/?q="))
+        assertFalse(links.lazadaUrl.contains("&service=LazMall"))
+        assertTrue(links.tiktokUrl.startsWith("https://www.tiktok.com/search?q="))
+        assertFalse(links.tiktokUrl.contains("official%20store"))
+        assertFalse(links.shopeeUrl.contains("["))
+    }
+
+    @Test
     fun cloudPayloadMapsMatchRulesWithoutIdField() {
         val vehicle = VehicleEntity(
             id = "veh-myvi-1",
@@ -137,11 +166,15 @@ class ExampleUnitTest {
             nextOilDueKm = 80000,
             nextOilDueDate = "2027-01-15",
             aircondLastKm = 65000,
-            aircondIntervalKm = 10000
+            aircondIntervalKm = 10000,
+            roadTaxExpiryIso = "2027-04-10",
+            insuranceExpiryIso = "2027-04-10"
         )
         val vMap = CloudVehicle.fromEntity("alice_123", vehicle)
         assertFalse(vMap.containsKey("id"))
         assertEquals("alice_123", vMap["userId"])
+        assertEquals("2027-04-10", vMap["roadTaxExpiryIso"])
+        assertEquals("2027-04-10", vMap["insuranceExpiryIso"])
 
         val log = ServiceLogEntity(
             id = "log-1",
@@ -169,5 +202,39 @@ class ExampleUnitTest {
         assertEquals("Bayar RM 59.90 Sekarang (Demo)", MsStrings.checkoutPayButton("RM 59.90"))
         assertTrue(EnStrings.checkoutMethodFpx.contains("FPX"))
         assertTrue(MsStrings.checkoutMethodTng.contains("Touch 'n Go"))
+    }
+
+    @Test
+    fun recommendationAndGuestDummyPaymentStringsAreClean() {
+        val userFacingCloudStrings = listOf(
+            EnStrings.cloudRecommendationTitle,
+            EnStrings.cloudRecommendationBody,
+            EnStrings.guestModeDesc,
+            MsStrings.cloudRecommendationTitle,
+            MsStrings.cloudRecommendationBody,
+            MsStrings.guestModeDesc
+        )
+        userFacingCloudStrings.forEach { copy ->
+            assertFalse(copy.contains("Firebase", ignoreCase = true))
+            assertFalse(copy.contains("Firestore", ignoreCase = true))
+        }
+        assertTrue(EnStrings.proGuestDummyPaymentNotice.contains("dummy", ignoreCase = true))
+        assertTrue(EnStrings.proGuestDummyPaymentNotice.contains("no real payment", ignoreCase = true))
+        assertTrue(MsStrings.proGuestDummyPaymentNotice.contains("dummy payment", ignoreCase = true))
+        assertTrue(MsStrings.proGuestDummyPaymentNotice.contains("tiada pembayaran sebenar", ignoreCase = true))
+    }
+
+    @Test
+    fun usernameAuthHelpersAndGmailAssuranceStringsWork() {
+        assertEquals("azizi_myvi", com.example.auth.TulusAuthHelper.normalizeUsername("  @Azizi_Myvi  "))
+        assertTrue(com.example.auth.TulusAuthHelper.isValidUsername("azizi_myvi"))
+        assertTrue(com.example.auth.TulusAuthHelper.isValidUsername("ali.99"))
+        assertFalse(com.example.auth.TulusAuthHelper.isValidUsername("ab"))
+        assertFalse(com.example.auth.TulusAuthHelper.isValidUsername("bad name"))
+        assertFalse(com.example.auth.TulusAuthHelper.isValidUsername(".dotstart"))
+
+        assertEquals("a***i@gmail.com", com.example.auth.TulusAuthHelper.maskEmail("azizi@gmail.com"))
+        assertTrue(EnStrings.gmailAssuranceBody.contains("NEVER access your Google account"))
+        assertTrue(MsStrings.gmailAssuranceBody.contains("TIDAK meminta akses akaun Google"))
     }
 }

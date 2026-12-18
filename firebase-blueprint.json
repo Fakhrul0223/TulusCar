@@ -1,12 +1,24 @@
 {
   "entities": {
+    "UsernameLookup": {
+      "title": "UsernameLookup",
+      "description": "Unique username-to-account lookup mapping for Username + Password sign-in",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "username": { "type": "string", "description": "Normalized lowercase username key" },
+        "email": { "type": "string", "description": "Registered email used for Firebase Auth sign-in & password reset" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" }
+      },
+      "required": ["userId", "username", "email", "createdAt"]
+    },
     "UserProfile": {
       "title": "UserProfile",
       "description": "Authenticated TulusCar user profile and subscription tier metadata",
       "type": "object",
       "properties": {
         "userId": { "type": "string", "description": "Firebase Auth UID" },
-        "displayName": { "type": "string", "description": "User display name" },
+        "displayName": { "type": "string", "description": "User display name / username" },
         "email": { "type": "string", "description": "User email address" },
         "planTier": { "type": "string", "enum": ["free", "pro"], "description": "Active plan tier" },
         "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" },
@@ -29,6 +41,8 @@
         "nextOilDueDate": { "type": "string", "description": "Next scheduled oil service YYYY-MM-DD" },
         "aircondLastKm": { "type": "integer", "description": "Odometer at last aircond/alignment check" },
         "aircondIntervalKm": { "type": "integer", "description": "Interval between aircond/alignment checks" },
+        "roadTaxExpiryIso": { "type": "string", "description": "Road tax expiry date YYYY-MM-DD or empty" },
+        "insuranceExpiryIso": { "type": "string", "description": "Vehicle insurance expiry date YYYY-MM-DD or empty" },
         "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" },
         "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
       },
@@ -58,6 +72,10 @@
     }
   },
   "firestore": {
+    "/usernames/{usernameKey}": {
+      "schema": { "$ref": "#/entities/UsernameLookup" },
+      "description": "Unique username mapping supporting Username + Password sign-in (list disabled)"
+    },
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
       "description": "Authenticated user profile & Pro plan document"

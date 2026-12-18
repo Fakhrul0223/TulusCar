@@ -2,32 +2,37 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// TulusCar Brand Palette ("Telus. Adil. Tentu.")
-val DeepNavy = Color(0xFF1B365D)
-val DeepNavyDark = Color(0xFF122643)
-val DeepNavyLight = Color(0xFF284B7E)
+// TulusCar Brand Palette ("Telus. Adil. Tentu.") — Warm Eye-Comfort Edition
+val DeepNavy = Color(0xFF1E3A5F)
+val DeepNavyDark = Color(0xFF152A47)
+val DeepNavyLight = Color(0xFF2B4D78)
 
-val VerifiedTeal = Color(0xFF0D9488)
-val VerifiedTealLight = Color(0xFFCCFBF1)
-val VerifiedTealDark = Color(0xFF0F766E)
+val VerifiedTeal = Color(0xFF0F8278)
+val VerifiedTealLight = Color(0xFFD6EFEA)
+val VerifiedTealDark = Color(0xFF0D665E)
 
-val WarmAmber = Color(0xFFF59E0B)
-val WarmAmberBg = Color(0xFFFFFBEB)
-val WarmAmberBorder = Color(0xFFFDE68A)
-val WarmAmberDark = Color(0xFF92400E)
+val VerifiedGreenBg = Color(0xFFEAF5F0)
+val VerifiedGreenBorder = Color(0xFFB7DFCF)
+val VerifiedGreenDark = Color(0xFF145346)
 
-val AlertRed = Color(0xFFEF4444)
-val AlertRedBg = Color(0xFFFEF2F2)
-val AlertRedBorder = Color(0xFFFECACA)
-val AlertRedDark = Color(0xFF991B1B)
+val WarmAmber = Color(0xFFD9820B)
+val WarmAmberBg = Color(0xFFFDF5E6)
+val WarmAmberBorder = Color(0xFFF3D9A4)
+val WarmAmberDark = Color(0xFF7C4A0A)
 
-val IndigoTax = Color(0xFF6366F1)
+val AlertRed = Color(0xFFD94848)
+val AlertRedBg = Color(0xFFFDF0EF)
+val AlertRedBorder = Color(0xFFF4C7C3)
+val AlertRedDark = Color(0xFF8C2323)
 
-val CrispBackground = Color(0xFFF8FAFC)
-val CardWhite = Color(0xFFFFFFFF)
-val SlateBorder = Color(0xFFE2E8F0)
-val SlateMuted = Color(0xFF64748B)
-val SlateText = Color(0xFF0F172A)
+val IndigoTax = Color(0xFF5B61D6)
+
+// Warm mineral ivory & alabaster surfaces (low blue-light glare, easy on the eyes)
+val CrispBackground = Color(0xFFF3F1EC)
+val CardWhite = Color(0xFFFAF8F4)
+val SlateBorder = Color(0xFFDAD4C8)
+val SlateMuted = Color(0xFF57606F)
+val SlateText = Color(0xFF1E293B)
 
 // Store brand accents
 val ShopeeOrange = Color(0xFFEE4D2D)

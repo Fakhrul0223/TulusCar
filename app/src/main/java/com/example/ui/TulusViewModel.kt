@@ -1,14 +1,11 @@
 package com.example.ui
 
-import android.app.Activity
 import android.app.Application
-import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.auth.GoogleAuthHelper
-import com.example.auth.GoogleAuthResult
+import com.example.auth.TulusAuthHelper
+import com.example.auth.TulusAuthResult
 import com.example.data.local.AppLanguage
-import com.example.data.local.DemoDataGenerator
 import com.example.data.local.PreferencesManager
 import com.example.data.local.ServiceLogEntity
 import com.example.data.local.ThemeMode
@@ -21,18 +18,22 @@ import com.example.ui.i18n.EnStrings
 import com.example.ui.i18n.TulusStrings
 import com.example.ui.i18n.stringsFor
 import com.example.util.Formatters
+import com.example.util.NetworkMonitor
 import com.google.firebase.auth.FirebaseUser
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 enum class UrgencyLevel {
-    GREEN, AMBER, RED
+    RED, AMBER, GREEN
 }
 
 data class HealthBadge(
@@ -48,8 +49,8 @@ enum class TulusTab {
 enum class StorageMode {
     LOCAL_GUEST,
     LOCAL_PRO_TESTING,
-    LOCAL_FREE_ACCOUNT,
-    CLOUD_PRO
+    CLOUD_OFFLINE,
+    CLOUD_SYNCED
 }
 
 data class TulusUiState(
@@ -59,8 +60,12 @@ data class TulusUiState(
     val activeVehicleId: String = "",
     val selectedSpecId: String = "myvi-g3",
     val currentUser: FirebaseUser? = null,
+    val isOnline: Boolean = true,
+    val hasPendingCloudSync: Boolean = false,
     val isGuestMode: Boolean = true,
     val isSigningIn: Boolean = false,
+    val showAuthDialog: Boolean = false,
+    val authDialogCreateMode: Boolean = true,
     val authErrorMessage: String? = null,
     val isPro: Boolean = false,
     val language: AppLanguage = AppLanguage.EN,
@@ -75,8 +80,8 @@ data class TulusUiState(
 
     val storageMode: StorageMode
         get() = when {
-            currentUser != null && isPro -> StorageMode.CLOUD_PRO
-            currentUser != null -> StorageMode.LOCAL_FREE_ACCOUNT
+            currentUser != null && isOnline -> StorageMode.CLOUD_SYNCED
+            currentUser != null && !isOnline -> StorageMode.CLOUD_OFFLINE
             isPro -> StorageMode.LOCAL_PRO_TESTING
             else -> StorageMode.LOCAL_GUEST
         }
@@ -92,11 +97,11 @@ data class TulusUiState(
         }
 }
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class TulusViewModel(application: Application) : AndroidViewModel(application) {
 
     private val localRepository: TulusRepository
     private val cloudRepository: CloudFirestoreRepository
+    private val networkMonitor: NetworkMonitor
 
     private val _activeTab = MutableStateFlow(TulusTab.GARAGE)
     private val _selectedSpecId = MutableStateFlow("myvi-g3")
@@ -105,11 +110,15 @@ class TulusViewModel(application: Application) : AndroidViewModel(application) {
     private val _showProCheckout = MutableStateFlow(false)
     private val _toastMessage = MutableStateFlow<String?>(null)
     private val _isSigningIn = MutableStateFlow(false)
+    private val _showAuthDialog = MutableStateFlow(false)
+    private val _authDialogCreateMode = MutableStateFlow(true)
     private val _authErrorMessage = MutableStateFlow<String?>(null)
-    private val _pendingCheckoutAfterSignIn = MutableStateFlow(false)
 
-    private val authUserFlow = GoogleAuthHelper.authStateFlow()
+    private val authUserFlow = TulusAuthHelper.authStateFlow()
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private val isOnlineFlow: StateFlow<Boolean>
+    private val syncMutex = Mutex()
 
     init {
         MalaysiaCarSpecs.initialize(application)
@@ -117,47 +126,20 @@ class TulusViewModel(application: Application) : AndroidViewModel(application) {
         val prefs = PreferencesManager(application)
         localRepository = TulusRepository(application, db.tulusDao(), prefs)
         cloudRepository = CloudFirestoreRepository(application)
+        networkMonitor = NetworkMonitor(application)
 
-        viewModelScope.launch {
-            localRepository.ensureInitialDemoData()
-            refreshStorageStats()
-        }
-    }
-
-    // Free Tier (Guest OR Signed-In Free) reads ONLY from local Room storage.
-    // Pro Tier (Signed-In + Pro) reads & syncs from Cloud Firestore.
-    private val activeVehiclesFlow = combine(
-        authUserFlow,
-        localRepository.isProFlow
-    ) { user, proPref ->
-        user to (user != null && proPref)
-    }.flatMapLatest { (user, useCloud) ->
-        if (useCloud && user != null) {
-            cloudRepository.observeVehicles(user.uid)
-        } else {
-            localRepository.vehiclesFlow
-        }
-    }
-
-    private val activeLogsFlow = combine(
-        authUserFlow,
-        localRepository.isProFlow
-    ) { user, proPref ->
-        user to (user != null && proPref)
-    }.flatMapLatest { (user, useCloud) ->
-        if (useCloud && user != null) {
-            cloudRepository.observeServiceLogs(user.uid)
-        } else {
-            localRepository.logsFlow
-        }
+        isOnlineFlow = networkMonitor.isOnlineFlow
+            .stateIn(viewModelScope, SharingStarted.Eagerly, networkMonitor.isCurrentlyOnline())
     }
 
     val uiState: StateFlow<TulusUiState> = combine(
         _activeTab,
-        activeVehiclesFlow,
-        activeLogsFlow,
+        localRepository.vehiclesFlow,
+        localRepository.logsFlow,
         localRepository.activeVehicleIdFlow,
         authUserFlow,
+        isOnlineFlow,
+        localRepository.pendingCloudSyncFlow,
         localRepository.isGuestModeFlow,
         localRepository.isProFlow,
         localRepository.languageFlow,
@@ -167,6 +149,8 @@ class TulusViewModel(application: Application) : AndroidViewModel(application) {
         _showProCheckout,
         _toastMessage,
         _isSigningIn,
+        _showAuthDialog,
+        _authDialogCreateMode,
         _authErrorMessage
     ) { values ->
         val tab = values[0] as TulusTab
@@ -176,31 +160,36 @@ class TulusViewModel(application: Application) : AndroidViewModel(application) {
         val logs = values[2] as List<ServiceLogEntity>
         val activeVehId = values[3] as String
         val user = values[4] as FirebaseUser?
-        val isGuest = values[5] as Boolean
-        val isProPref = values[6] as Boolean
-        val language = values[7] as AppLanguage
-        val themeMode = values[8] as ThemeMode
-        val storageKb = values[9] as Double
-        val upgradeMsg = values[10] as String?
-        val showCheckout = values[11] as Boolean
-        val toastMsg = values[12] as String?
-        val signingIn = values[13] as Boolean
-        val authErr = values[14] as String?
-
-        // Pro features work in Guest testing mode (local Room DB) or signed-in (Cloud Firestore)
-        val effectivePro = isProPref
+        val online = values[5] as Boolean
+        val pendingSync = values[6] as Boolean
+        val isGuest = values[7] as Boolean
+        val isProPref = values[8] as Boolean
+        val language = values[9] as AppLanguage
+        val themeMode = values[10] as ThemeMode
+        val storageKb = values[11] as Double
+        val upgradeMsg = values[12] as String?
+        val showCheckout = values[13] as Boolean
+        val toastMsg = values[14] as String?
+        val signingIn = values[15] as Boolean
+        val showAuthDlg = values[16] as Boolean
+        val createMode = values[17] as Boolean
+        val authErr = values[18] as String?
 
         TulusUiState(
             activeTab = tab,
             vehicles = vehicles,
             logs = logs,
-            activeVehicleId = if (!effectivePro && vehicles.isNotEmpty()) vehicles.first().id else activeVehId,
+            activeVehicleId = if (!isProPref && vehicles.isNotEmpty()) vehicles.first().id else activeVehId,
             selectedSpecId = _selectedSpecId.value,
             currentUser = user,
+            isOnline = online,
+            hasPendingCloudSync = pendingSync,
             isGuestMode = isGuest,
             isSigningIn = signingIn,
+            showAuthDialog = showAuthDlg,
+            authDialogCreateMode = createMode,
             authErrorMessage = authErr,
-            isPro = effectivePro,
+            isPro = isProPref,
             language = language,
             themeMode = themeMode,
             storageUsedKb = storageKb,
@@ -214,86 +203,307 @@ class TulusViewModel(application: Application) : AndroidViewModel(application) {
         initialValue = TulusUiState()
     )
 
-    private fun currentStrings(): TulusStrings = stringsFor(uiState.value.language)
+    init {
+        viewModelScope.launch {
+            localRepository.ensureInitialDemoData()
+            refreshStorageStats()
+        }
 
-    fun signInWithGoogle(activity: Activity, openCheckoutAfter: Boolean = false) {
+        // Auto-sync offline edits + real-time bi-directional cloud listeners whenever signed in & online
+        viewModelScope.launch {
+            combine(authUserFlow, isOnlineFlow) { user, online ->
+                user to online
+            }.collectLatest { (user, online) ->
+                if (user != null && online) {
+                    syncUserWithFirebase(user, showSuccessToast = false)
+
+                    coroutineScope {
+                        launch {
+                            combine(
+                                cloudRepository.observeVehicles(user.uid),
+                                cloudRepository.observeServiceLogs(user.uid)
+                            ) { cloudVehs, cloudLogs ->
+                                cloudVehs to cloudLogs
+                            }.collect { (cloudVehs, cloudLogs) ->
+                                if (!localRepository.hasPendingCloudSync() &&
+                                    localRepository.getPendingDeletedVehicleIds().isEmpty() &&
+                                    !syncMutex.isLocked
+                                ) {
+                                    localRepository.mergeCloudIntoLocal(
+                                        cloudVehicles = cloudVehs,
+                                        cloudLogs = cloudLogs,
+                                        replaceExisting = true,
+                                        preserveReceiptPaths = true
+                                    )
+                                    refreshStorageStats()
+                                }
+                            }
+                        }
+
+                        launch {
+                            cloudRepository.observeUserPlanTier(user.uid).collect { tier ->
+                                if (tier == "pro" && !localRepository.isPro()) {
+                                    localRepository.setProMode(true)
+                                }
+                            }
+                        }
+
+                        launch {
+                            localRepository.pendingCloudSyncFlow.collectLatest { pending ->
+                                if (pending) {
+                                    delay(2000)
+                                    if (networkMonitor.isCurrentlyOnline() && authUserFlow.value?.uid == user.uid) {
+                                        syncUserWithFirebase(user, showSuccessToast = false)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun isMs(): Boolean = uiState.value.language == AppLanguage.MS
+
+    fun openAuthDialog(createMode: Boolean = true) {
+        _authErrorMessage.value = null
+        _authDialogCreateMode.value = createMode
+        _showAuthDialog.value = true
+    }
+
+    fun dismissAuthDialog() {
+        _authErrorMessage.value = null
+        _showAuthDialog.value = false
+    }
+
+    fun setAuthDialogMode(createMode: Boolean) {
+        _authErrorMessage.value = null
+        _authDialogCreateMode.value = createMode
+    }
+
+    fun createAccount(username: String, email: String, password: String) {
         if (_isSigningIn.value) return
-        _pendingCheckoutAfterSignIn.value = openCheckoutAfter
         _authErrorMessage.value = null
         _isSigningIn.value = true
 
         viewModelScope.launch {
-            when (val res = GoogleAuthHelper.signInWithGoogle(activity)) {
-                is GoogleAuthResult.Success -> {
-                    val shouldOpenCheckout = _pendingCheckoutAfterSignIn.value
-                    _pendingCheckoutAfterSignIn.value = false
-                    onSignedInSuccess(res.user, openCheckout = shouldOpenCheckout)
+            when (val res = TulusAuthHelper.createAccount(getApplication(), username, email, password, uiState.value.language)) {
+                is TulusAuthResult.Success -> {
+                    _showAuthDialog.value = false
+                    onSignedInSuccess(res.user, isNewRegistration = true)
                 }
-                GoogleAuthResult.Cancelled -> {
-                    _pendingCheckoutAfterSignIn.value = false
-                }
-                GoogleAuthResult.NoCredential -> {
-                    _pendingCheckoutAfterSignIn.value = false
-                    val msg = if (uiState.value.language == AppLanguage.MS) {
-                        "Tiada akaun Google ditemui pada peranti ini. Anda boleh teruskan sebagai Tetamu (Storan Tempatan)."
-                    } else {
-                        "No Google account credential found on this device. You can continue as Guest (Local Storage)."
-                    }
-                    _authErrorMessage.value = msg
-                    _toastMessage.value = msg
-                }
-                is GoogleAuthResult.Error -> {
-                    _pendingCheckoutAfterSignIn.value = false
+                is TulusAuthResult.Error -> {
                     _authErrorMessage.value = res.message
-                    _toastMessage.value = res.message
                 }
             }
             _isSigningIn.value = false
         }
     }
 
-    private suspend fun onSignedInSuccess(user: FirebaseUser, openCheckout: Boolean) {
+    fun signInWithUsername(username: String, password: String) {
+        if (_isSigningIn.value) return
+        _authErrorMessage.value = null
+        _isSigningIn.value = true
+
+        viewModelScope.launch {
+            when (val res = TulusAuthHelper.signInWithUsername(getApplication(), username, password, uiState.value.language)) {
+                is TulusAuthResult.Success -> {
+                    _showAuthDialog.value = false
+                    onSignedInSuccess(res.user, isNewRegistration = false)
+                }
+                is TulusAuthResult.Error -> {
+                    _authErrorMessage.value = res.message
+                }
+            }
+            _isSigningIn.value = false
+        }
+    }
+
+    fun sendPasswordReset(username: String) {
+        if (_isSigningIn.value) return
+        _authErrorMessage.value = null
+        _isSigningIn.value = true
+
+        viewModelScope.launch {
+            val res = TulusAuthHelper.sendPasswordReset(getApplication(), username, uiState.value.language)
+            if (res.isSuccess) {
+                val masked = res.getOrNull().orEmpty()
+                _toastMessage.value = if (isMs()) {
+                    "Pautan tetapan semula kata laluan dihantar ke $masked"
+                } else {
+                    "Password reset email sent to $masked"
+                }
+            } else {
+                _authErrorMessage.value = res.exceptionOrNull()?.message
+            }
+            _isSigningIn.value = false
+        }
+    }
+
+    private suspend fun onSignedInSuccess(user: FirebaseUser, isNewRegistration: Boolean) {
         localRepository.setGuestMode(false)
         _upgradePromptMessage.value = null
-        val planTier = if (uiState.value.isPro) "pro" else "free"
-        cloudRepository.ensureUserProfile(user, planTier)
-        if (uiState.value.isPro) {
-            val (localVehs, localLogs) = localRepository.getLocalSnapshot()
-            cloudRepository.migrateLocalToCloudIfEmpty(localVehs, localLogs)
-        }
-        if (openCheckout) {
-            _activeTab.value = TulusTab.PRO
-            _showProCheckout.value = true
+        val online = networkMonitor.isCurrentlyOnline()
+        if (online) {
+            syncUserWithFirebase(user, showSuccessToast = false)
         } else {
-            val label = user.displayName ?: user.email ?: "Google"
-            _toastMessage.value = if (uiState.value.language == AppLanguage.MS) {
-                "Log masuk berjaya sebagai $label"
+            localRepository.setPendingCloudSync(true)
+        }
+        val label = user.displayName?.takeIf { it.isNotBlank() } ?: user.email ?: "TulusCar"
+        _toastMessage.value = when {
+            isNewRegistration && online -> if (isMs()) {
+                "Akaun dicipta & disegerakkan ke awan sebagai $label"
             } else {
-                "Signed in as $label"
+                "Account created & synced to cloud as $label"
+            }
+            isNewRegistration -> if (isMs()) {
+                "Akaun dicipta ($label). Data akan disegerak bila internet disambung."
+            } else {
+                "Account created ($label). Data will sync once internet connects."
+            }
+            online -> if (isMs()) {
+                "Log masuk berjaya & disegerakkan ke awan ($label)"
+            } else {
+                "Signed in & synced to cloud ($label)"
+            }
+            else -> if (isMs()) {
+                "Log masuk sebagai $label (Luar talian — auto-segerak bila online)"
+            } else {
+                "Signed in as $label (Offline — auto-syncs when online)"
             }
         }
     }
 
-    fun continueAsGuest() {
+    fun syncNow() {
+        val user = uiState.value.currentUser
+        if (user == null) {
+            openAuthDialog(createMode = true)
+            return
+        }
+        if (!networkMonitor.isCurrentlyOnline()) {
+            _toastMessage.value = if (isMs()) {
+                "Tiada sambungan internet. Data kekal selamat di peranti & akan auto-segerak bila online."
+            } else {
+                "No internet connection. Your data stays safe locally and will auto-sync when online."
+            }
+            return
+        }
         viewModelScope.launch {
-            _authErrorMessage.value = null
-            localRepository.setProMode(false)
-            localRepository.setGuestMode(true)
-            localRepository.ensureInitialDemoData()
-            refreshStorageStats()
+            syncUserWithFirebase(user, showSuccessToast = true)
         }
     }
 
-    fun signOut(context: Context) {
+    fun onAppResumed() {
+        val user = authUserFlow.value ?: return
+        if (!networkMonitor.isCurrentlyOnline()) return
         viewModelScope.launch {
-            localRepository.setProMode(false)
-            localRepository.setGuestMode(true)
-            GoogleAuthHelper.signOut(context)
-            _activeTab.value = TulusTab.GARAGE
-            _toastMessage.value = if (uiState.value.language == AppLanguage.MS) {
-                "Log keluar berjaya. Kembali ke Mod Tetamu."
+            if (localRepository.hasPendingCloudSync()) {
+                syncUserWithFirebase(user, showSuccessToast = false)
+            }
+        }
+    }
+
+    private suspend fun syncUserWithFirebase(user: FirebaseUser, showSuccessToast: Boolean) {
+        syncMutex.withLock {
+            val localIsPro = localRepository.isPro()
+            val profileRes = cloudRepository.ensureUserProfile(user, localIsPro)
+            if (profileRes.isFailure) {
+                localRepository.setPendingCloudSync(true)
+                if (showSuccessToast) {
+                    _toastMessage.value = profileRes.exceptionOrNull()?.message
+                }
+                return
+            }
+
+            val effectiveTier = profileRes.getOrNull()
+            if (effectiveTier == "pro" && !localIsPro) {
+                localRepository.setProMode(true)
+            }
+
+            val lastUid = localRepository.getLastSyncedUid()
+            val isSwitchingAccount = lastUid.isNotBlank() && lastUid != user.uid
+            if (isSwitchingAccount) {
+                localRepository.clearPendingDeletedVehicleIds()
+            }
+            var uploadedCount = 0
+
+            // 1. Flush any offline vehicle deletions, then push local vehicles & logs
+            if (!isSwitchingAccount) {
+                val pendingDeletes = localRepository.getPendingDeletedVehicleIds()
+                for (deletedId in pendingDeletes) {
+                    val delRes = cloudRepository.deleteVehicle(deletedId)
+                    if (delRes.isSuccess) {
+                        localRepository.removePendingDeletedVehicleId(deletedId)
+                    } else {
+                        localRepository.setPendingCloudSync(true)
+                        if (showSuccessToast) {
+                            _toastMessage.value = delRes.exceptionOrNull()?.message
+                        }
+                        return
+                    }
+                }
+
+                val (localVehs, localLogs) = localRepository.getLocalSnapshot()
+                if (localVehs.isNotEmpty() || localLogs.isNotEmpty()) {
+                    val pushRes = cloudRepository.syncLocalGarageToCloud(localVehs, localLogs)
+                    if (pushRes.isFailure) {
+                        localRepository.setPendingCloudSync(true)
+                        if (showSuccessToast) {
+                            _toastMessage.value = pushRes.exceptionOrNull()?.message
+                        }
+                        return
+                    }
+                    uploadedCount = pushRes.getOrDefault(0)
+                }
+            }
+
+            // 2. Pull cloud snapshot and update local Room cache so offline mode has latest data
+            val snapRes = cloudRepository.fetchCloudSnapshot(user.uid)
+            if (snapRes.isSuccess) {
+                val (cloudVehs, cloudLogs) = snapRes.getOrThrow()
+                localRepository.mergeCloudIntoLocal(
+                    cloudVehicles = cloudVehs,
+                    cloudLogs = cloudLogs,
+                    replaceExisting = true,
+                    preserveReceiptPaths = !isSwitchingAccount
+                )
+                localRepository.setLastSyncedUid(user.uid)
+                localRepository.setPendingCloudSync(false)
+                refreshStorageStats()
+                val isMalay = localRepository.getLanguage() == AppLanguage.MS
+                if (showSuccessToast) {
+                    _toastMessage.value = if (isMalay) {
+                        "Data disegerakkan ke simpanan awan!"
+                    } else {
+                        "Data synced to cloud!"
+                    }
+                } else if (uploadedCount > 0) {
+                    _toastMessage.value = if (isMalay) {
+                        "$uploadedCount rekod luar talian diauto-segerakkan ke awan"
+                    } else {
+                        "$uploadedCount offline record(s) auto-synced to cloud"
+                    }
+                }
             } else {
-                "Signed out. Switched back to Guest Mode."
+                localRepository.setPendingCloudSync(true)
+                if (showSuccessToast) {
+                    _toastMessage.value = snapRes.exceptionOrNull()?.message
+                }
+            }
+        }
+    }
+
+    fun signOut() {
+        viewModelScope.launch {
+            localRepository.setGuestMode(true)
+            localRepository.setPendingCloudSync(false)
+            localRepository.clearPendingDeletedVehicleIds()
+            TulusAuthHelper.signOut()
+            _toastMessage.value = if (isMs()) {
+                "Log keluar berjaya. Kembali ke Mod Tetamu (Storan Peranti)."
+            } else {
+                "Signed out. Switched back to Guest Mode (Local Device)."
             }
         }
     }
@@ -325,7 +535,7 @@ class TulusViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectVehicle(vehicle: VehicleEntity, index: Int) {
         if (!uiState.value.isPro && index >= 1) {
-            _upgradePromptMessage.value = if (uiState.value.language == AppLanguage.MS) {
+            _upgradePromptMessage.value = if (isMs()) {
                 "Pengurusan berbilang kenderaan (sehingga 10 kereta) adalah ciri TulusCar Pro."
             } else {
                 "Multi-vehicle garage management (up to 10 vehicles) is a TulusCar Pro feature."
@@ -340,14 +550,14 @@ class TulusViewModel(application: Application) : AndroidViewModel(application) {
     fun updateOdometer(vehicleId: String, newOdometer: Int) {
         viewModelScope.launch {
             val state = uiState.value
-            if (state.storageMode == StorageMode.CLOUD_PRO) {
-                val res = cloudRepository.updateOdometer(vehicleId, newOdometer)
-                if (res.isFailure) {
-                    _toastMessage.value = "Cloud sync failed: ${res.exceptionOrNull()?.message}"
-                    return@launch
+            localRepository.updateOdometer(vehicleId, newOdometer)
+            if (state.currentUser != null) {
+                if (networkMonitor.isCurrentlyOnline()) {
+                    val res = cloudRepository.updateOdometer(vehicleId, newOdometer)
+                    if (res.isFailure) localRepository.setPendingCloudSync(true)
+                } else {
+                    localRepository.setPendingCloudSync(true)
                 }
-            } else {
-                localRepository.updateOdometer(vehicleId, newOdometer)
             }
             _toastMessage.value = if (state.language == AppLanguage.MS) {
                 "Odometer dikemaskini ke ${Formatters.formatKm(newOdometer)}"
@@ -357,7 +567,42 @@ class TulusViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun addVehicle(specId: String, plate: String, year: Int, odometer: Int) {
+    fun updateComplianceDates(
+        vehicleId: String,
+        roadTaxExpiryIso: String,
+        insuranceExpiryIso: String
+    ) {
+        viewModelScope.launch {
+            val state = uiState.value
+            localRepository.updateComplianceDates(vehicleId, roadTaxExpiryIso, insuranceExpiryIso)
+            if (state.currentUser != null) {
+                if (networkMonitor.isCurrentlyOnline()) {
+                    val res = cloudRepository.updateComplianceDates(
+                        vehicleId,
+                        roadTaxExpiryIso,
+                        insuranceExpiryIso
+                    )
+                    if (res.isFailure) localRepository.setPendingCloudSync(true)
+                } else {
+                    localRepository.setPendingCloudSync(true)
+                }
+            }
+            _toastMessage.value = if (state.language == AppLanguage.MS) {
+                "Peringatan Cukai Jalan & Insurans disimpan."
+            } else {
+                "Road Tax & Insurance reminders updated."
+            }
+        }
+    }
+
+    fun addVehicle(
+        specId: String,
+        plate: String,
+        year: Int,
+        odometer: Int,
+        roadTaxExpiryIso: String = "",
+        insuranceExpiryIso: String = ""
+    ) {
         val state = uiState.value
         if (!state.isPro && state.vehicles.isNotEmpty()) {
             _upgradePromptMessage.value = if (state.language == AppLanguage.MS) {
@@ -387,24 +632,82 @@ class TulusViewModel(application: Application) : AndroidViewModel(application) {
             nextOilDueKm = odometer + spec.serviceIntervalKm,
             nextOilDueDate = "2027-06-30",
             aircondLastKm = odometer,
-            aircondIntervalKm = 10000
+            aircondIntervalKm = 10000,
+            roadTaxExpiryIso = roadTaxExpiryIso.trim(),
+            insuranceExpiryIso = insuranceExpiryIso.trim()
         )
         viewModelScope.launch {
-            if (state.storageMode == StorageMode.CLOUD_PRO) {
-                val res = cloudRepository.addVehicle(newVeh)
-                if (res.isFailure) {
-                    _toastMessage.value = "Cloud sync failed: ${res.exceptionOrNull()?.message}"
-                    return@launch
+            localRepository.addVehicle(newVeh)
+            refreshStorageStats()
+            var syncedCloud = false
+            if (state.currentUser != null) {
+                if (networkMonitor.isCurrentlyOnline()) {
+                    val res = cloudRepository.addVehicle(newVeh)
+                    if (res.isSuccess) syncedCloud = true
+                    else localRepository.setPendingCloudSync(true)
+                } else {
+                    localRepository.setPendingCloudSync(true)
                 }
-                localRepository.setActiveVehicleId(newVeh.id)
-            } else {
-                localRepository.addVehicle(newVeh)
-                refreshStorageStats()
             }
-            _toastMessage.value = if (state.language == AppLanguage.MS) {
-                "${newVeh.plate} ditambah ke Garaj Saya"
-            } else {
-                "Added ${newVeh.plate} to My Garage"
+            _toastMessage.value = when {
+                syncedCloud -> if (state.language == AppLanguage.MS) {
+                    "${newVeh.plate} ditambah & disimpan ke awan"
+                } else {
+                    "Added ${newVeh.plate} & saved to cloud"
+                }
+                state.currentUser != null -> if (state.language == AppLanguage.MS) {
+                    "${newVeh.plate} disimpan di peranti (akan segerak ke awan bila online)"
+                } else {
+                    "Added ${newVeh.plate} locally (will sync to cloud when online)"
+                }
+                else -> if (state.language == AppLanguage.MS) {
+                    "${newVeh.plate} ditambah ke Garaj Saya"
+                } else {
+                    "Added ${newVeh.plate} to My Garage"
+                }
+            }
+        }
+    }
+
+    fun removeVehicle(vehicleId: String) {
+        viewModelScope.launch {
+            val state = uiState.value
+            val target = state.vehicles.firstOrNull { it.id == vehicleId } ?: return@launch
+            localRepository.removeVehicle(vehicleId)
+            refreshStorageStats()
+
+            var syncedCloud = false
+            if (state.currentUser != null) {
+                localRepository.addPendingDeletedVehicleId(vehicleId)
+                if (networkMonitor.isCurrentlyOnline()) {
+                    val res = cloudRepository.deleteVehicle(vehicleId)
+                    if (res.isSuccess) {
+                        localRepository.removePendingDeletedVehicleId(vehicleId)
+                        syncedCloud = true
+                    } else {
+                        localRepository.setPendingCloudSync(true)
+                    }
+                } else {
+                    localRepository.setPendingCloudSync(true)
+                }
+            }
+
+            _toastMessage.value = when {
+                syncedCloud -> if (state.language == AppLanguage.MS) {
+                    "${target.plate} dibuang dari garaj & awan"
+                } else {
+                    "Removed ${target.plate} from garage & cloud"
+                }
+                state.currentUser != null -> if (state.language == AppLanguage.MS) {
+                    "${target.plate} dibuang di peranti (akan segerak ke awan bila online)"
+                } else {
+                    "Removed ${target.plate} locally (will sync to cloud when online)"
+                }
+                else -> if (state.language == AppLanguage.MS) {
+                    "${target.plate} dibuang dari Garaj Saya"
+                } else {
+                    "Removed ${target.plate} from My Garage"
+                }
             }
         }
     }
@@ -420,7 +723,9 @@ class TulusViewModel(application: Application) : AndroidViewModel(application) {
         costRm: Double,
         warrantyMonths: Int,
         notes: String,
-        receiptPath: String?
+        receiptPath: String?,
+        newRoadTaxExpiryIso: String? = null,
+        newInsuranceExpiryIso: String? = null
     ) {
         val log = ServiceLogEntity(
             id = "log-${System.currentTimeMillis()}",
@@ -438,22 +743,38 @@ class TulusViewModel(application: Application) : AndroidViewModel(application) {
         )
         viewModelScope.launch {
             val state = uiState.value
-            if (state.storageMode == StorageMode.CLOUD_PRO) {
-                val target = state.vehicles.firstOrNull { it.id == vehicleId }
-                val updatedVehicle = target?.let { localRepository.computeUpdatedVehicleAfterLog(it, log) }
-                val res = cloudRepository.addServiceLog(log, updatedVehicle)
-                if (res.isFailure) {
-                    _toastMessage.value = "Cloud save failed: ${res.exceptionOrNull()?.message}"
-                    return@launch
+            val updatedVehicle = localRepository.addServiceLog(
+                log = log,
+                newRoadTaxExpiryIso = newRoadTaxExpiryIso,
+                newInsuranceExpiryIso = newInsuranceExpiryIso
+            )
+            refreshStorageStats()
+            var syncedCloud = false
+            if (state.currentUser != null) {
+                if (networkMonitor.isCurrentlyOnline()) {
+                    val res = cloudRepository.addServiceLog(log, updatedVehicle)
+                    if (res.isSuccess) syncedCloud = true
+                    else localRepository.setPendingCloudSync(true)
+                } else {
+                    localRepository.setPendingCloudSync(true)
                 }
-            } else {
-                localRepository.addServiceLog(log)
-                refreshStorageStats()
             }
-            _toastMessage.value = if (state.language == AppLanguage.MS) {
-                "Servis disimpan! Garis masa & odometer dikemaskini."
-            } else {
-                "Service saved! Garage timeline & odometer updated."
+            _toastMessage.value = when {
+                syncedCloud -> if (state.language == AppLanguage.MS) {
+                    "Rekod disimpan & disegerakkan ke awan!"
+                } else {
+                    "Saved & synced to cloud!"
+                }
+                state.currentUser != null -> if (state.language == AppLanguage.MS) {
+                    "Rekod disimpan di peranti (menunggu internet untuk segerak awan)."
+                } else {
+                    "Saved locally (waiting for internet to sync to cloud)."
+                }
+                else -> if (state.language == AppLanguage.MS) {
+                    "Servis disimpan! Garis masa & odometer dikemaskini."
+                } else {
+                    "Service saved! Garage timeline & odometer updated."
+                }
             }
             _activeTab.value = TulusTab.GARAGE
         }
@@ -467,7 +788,7 @@ class TulusViewModel(application: Application) : AndroidViewModel(application) {
         }
         viewModelScope.launch {
             localRepository.setProMode(false)
-            if (state.currentUser != null) {
+            if (state.currentUser != null && networkMonitor.isCurrentlyOnline()) {
                 cloudRepository.updatePlanTier("free")
             }
             val localSnapshot = localRepository.getLocalSnapshot()
@@ -475,15 +796,11 @@ class TulusViewModel(application: Application) : AndroidViewModel(application) {
                 localRepository.setActiveVehicleId(localSnapshot.first.first().id)
             }
             _toastMessage.value = if (state.language == AppLanguage.MS) {
-                "Ditukar ke Mod Tetamu Percuma (Storan Tempatan)."
+                "Ditukar ke Pelan Percuma."
             } else {
-                "Switched to Guest Free Tier (Local Device Storage)."
+                "Switched to Free Tier."
             }
         }
-    }
-
-    fun openProCheckout() {
-        _showProCheckout.value = true
     }
 
     fun dismissProCheckout() {
@@ -491,33 +808,37 @@ class TulusViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     suspend fun completeDummyProPurchase(referenceId: String) {
-        activateProCloudInternal(referenceId)
+        activateProInternal(referenceId)
     }
 
-    private suspend fun activateProCloudInternal(referenceId: String? = null) {
+    private suspend fun activateProInternal(referenceId: String? = null) {
         val user = uiState.value.currentUser
         val refSuffix = if (!referenceId.isNullOrBlank()) " ($referenceId)" else ""
+        localRepository.setProMode(true)
         if (user == null) {
             localRepository.setGuestMode(true)
-            localRepository.setProMode(true)
-            _toastMessage.value = if (uiState.value.language == AppLanguage.MS) {
-                "TulusCar Pro aktif dalam Mod Ujian Tetamu$refSuffix (Storan Tempatan)."
+            _toastMessage.value = if (isMs()) {
+                "TulusCar Pro aktif dalam Mod Tetamu$refSuffix (Storan Peranti)."
             } else {
-                "TulusCar Pro active in Guest Testing mode$refSuffix (Local Storage)."
+                "TulusCar Pro active in Guest Mode$refSuffix (Local Storage)."
             }
             return
         }
-        cloudRepository.ensureUserProfile(user, "pro")
-        val (localVehs, localLogs) = localRepository.getLocalSnapshot()
-        val migRes = cloudRepository.migrateLocalToCloudIfEmpty(localVehs, localLogs)
-        localRepository.setProMode(true)
-        val count = migRes.getOrDefault(0)
-        _toastMessage.value = if (uiState.value.language == AppLanguage.MS) {
-            if (count > 0) "TulusCar Pro aktif$refSuffix! $count kenderaan disegerak ke Cloud Firestore."
-            else "TulusCar Pro (Cloud Firestore) diaktifkan$refSuffix."
+        if (networkMonitor.isCurrentlyOnline()) {
+            cloudRepository.ensureUserProfile(user, localIsPro = true)
+            syncUserWithFirebase(user, showSuccessToast = false)
+            _toastMessage.value = if (isMs()) {
+                "TulusCar Pro aktif$refSuffix & disegerakkan ke awan!"
+            } else {
+                "TulusCar Pro active$refSuffix & synced to cloud!"
+            }
         } else {
-            if (count > 0) "TulusCar Pro active$refSuffix! Migrated $count vehicles to Cloud Firestore."
-            else "TulusCar Pro (Cloud Firestore) activated$refSuffix."
+            localRepository.setPendingCloudSync(true)
+            _toastMessage.value = if (isMs()) {
+                "TulusCar Pro aktif$refSuffix (akan segerak ke awan bila online)."
+            } else {
+                "TulusCar Pro active$refSuffix (will sync to cloud when online)."
+            }
         }
     }
 
@@ -540,16 +861,14 @@ class TulusViewModel(application: Application) : AndroidViewModel(application) {
     fun resetDemoData() {
         viewModelScope.launch {
             val state = uiState.value
-            if (state.storageMode == StorageMode.CLOUD_PRO) {
+            localRepository.resetDemoData()
+            refreshStorageStats()
+            if (state.currentUser != null && networkMonitor.isCurrentlyOnline()) {
                 val res = cloudRepository.resetCloudDemoData(emptyList(), emptyList())
                 if (res.isFailure) {
                     _toastMessage.value = "Cloud clear failed: ${res.exceptionOrNull()?.message}"
                     return@launch
                 }
-                localRepository.setActiveVehicleId("")
-            } else {
-                localRepository.resetDemoData()
-                refreshStorageStats()
             }
             _toastMessage.value = if (state.language == AppLanguage.MS) {
                 "Semua data garaj telah dikosongkan."
@@ -561,8 +880,10 @@ class TulusViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     suspend fun generateBackupJson(): String {
-        return if (uiState.value.storageMode == StorageMode.CLOUD_PRO) {
-            cloudRepository.buildCloudJsonBackup()
+        val state = uiState.value
+        return if (state.currentUser != null && networkMonitor.isCurrentlyOnline()) {
+            runCatching { cloudRepository.buildCloudJsonBackup() }
+                .getOrElse { localRepository.buildJsonBackup() }
         } else {
             localRepository.buildJsonBackup()
         }
@@ -581,7 +902,79 @@ class TulusViewModel(application: Application) : AndroidViewModel(application) {
         val badges = mutableListOf<HealthBadge>()
         val kmLeftOil = vehicle.nextOilDueKm - vehicle.odometer
 
-        // 1. Engine Oil & Filter
+        // 1. Road Tax Expiry Reminder
+        Formatters.getExpiryDateStatus(vehicle.roadTaxExpiryIso)?.let { rtStatus ->
+            when {
+                rtStatus.isExpired -> badges.add(
+                    HealthBadge(
+                        UrgencyLevel.RED,
+                        strings.statusOverdue,
+                        strings.roadTaxExpiredDetail(
+                            kotlin.math.abs(rtStatus.daysRemaining),
+                            rtStatus.expiryFormatted
+                        )
+                    )
+                )
+                rtStatus.isExpiringSoon -> badges.add(
+                    HealthBadge(
+                        UrgencyLevel.AMBER,
+                        strings.statusDueSoon,
+                        strings.roadTaxExpiringSoonDetail(
+                            rtStatus.daysRemaining,
+                            rtStatus.expiryFormatted
+                        )
+                    )
+                )
+                else -> badges.add(
+                    HealthBadge(
+                        UrgencyLevel.GREEN,
+                        strings.statusUpToDate,
+                        strings.roadTaxActiveDetail(
+                            rtStatus.daysRemaining,
+                            rtStatus.expiryFormatted
+                        )
+                    )
+                )
+            }
+        }
+
+        // 2. Vehicle Insurance Expiry Reminder
+        Formatters.getExpiryDateStatus(vehicle.insuranceExpiryIso)?.let { insStatus ->
+            when {
+                insStatus.isExpired -> badges.add(
+                    HealthBadge(
+                        UrgencyLevel.RED,
+                        strings.statusOverdue,
+                        strings.insuranceExpiredDetail(
+                            kotlin.math.abs(insStatus.daysRemaining),
+                            insStatus.expiryFormatted
+                        )
+                    )
+                )
+                insStatus.isExpiringSoon -> badges.add(
+                    HealthBadge(
+                        UrgencyLevel.AMBER,
+                        strings.statusDueSoon,
+                        strings.insuranceExpiringSoonDetail(
+                            insStatus.daysRemaining,
+                            insStatus.expiryFormatted
+                        )
+                    )
+                )
+                else -> badges.add(
+                    HealthBadge(
+                        UrgencyLevel.GREEN,
+                        strings.statusUpToDate,
+                        strings.insuranceActiveDetail(
+                            insStatus.daysRemaining,
+                            insStatus.expiryFormatted
+                        )
+                    )
+                )
+            }
+        }
+
+        // 3. Engine Oil & Filter
         when {
             kmLeftOil <= 0 -> badges.add(
                 HealthBadge(
@@ -612,7 +1005,7 @@ class TulusViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
 
-        // 2. Battery Warranty status
+        // 4. Battery Warranty status
         val batteryLog = logs
             .filter { it.vehicleId == vehicle.id && it.category == "Battery" && it.warrantyMonths > 0 }
             .maxByOrNull { it.dateIso }
@@ -645,7 +1038,7 @@ class TulusViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-        // 3. Aircond Cabin Filter / Alignment check
+        // 5. Aircond Cabin Filter / Alignment check
         val kmSinceAircond = vehicle.odometer - vehicle.aircondLastKm
         val interval = vehicle.aircondIntervalKm.coerceAtLeast(5000)
         when {
@@ -665,6 +1058,6 @@ class TulusViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
 
-        return badges
+        return badges.sortedBy { it.level.ordinal }
     }
 }
